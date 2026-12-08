@@ -19,7 +19,7 @@ export const ROLE_LABELS: Record<StaffRole, string> = {
 
 export const ROLE_DESCRIPTIONS: Record<StaffRole, string> = {
   sales: "Record sales receipts and customers, and submit refund requests.",
-  accountant: "Confirm or reject payments, record refund payouts, and view customer debts.",
+  accountant: "Create sales receipts, confirm payments, release/receive stock, and view customer debts for your branch.",
   storekeeper: "Release paid or credit-approved goods, receive stock, and inspect returns.",
   manager: "Approve refunds, credit sales, cancellations, stock adjustments, and view reports.",
   owner: "Full visibility across all branches, staff accounts, branch setup, prices, and approvals.",
@@ -46,7 +46,7 @@ export const NAV_ITEMS: NavItem[] = [
     id: "new-sale",
     label: "New Sale",
     path: "/sales/new",
-    roles: ["sales", "manager", "owner"],
+    roles: ["sales", "accountant", "manager", "owner"],
     stageReady: true,
     mobilePriority: true,
   },
@@ -62,7 +62,7 @@ export const NAV_ITEMS: NavItem[] = [
     id: "customers",
     label: "Customers",
     path: "/customers",
-    roles: ["sales", "manager", "owner"],
+    roles: ["sales", "accountant", "manager", "owner"],
     stageReady: true,
     mobilePriority: true,
   },
@@ -78,7 +78,7 @@ export const NAV_ITEMS: NavItem[] = [
     id: "goods-release",
     label: "Goods Release",
     path: "/releases",
-    roles: ["storekeeper", "manager", "owner"],
+    roles: ["storekeeper", "accountant", "manager", "owner"],
     stageReady: true,
     mobilePriority: true,
   },
@@ -86,7 +86,7 @@ export const NAV_ITEMS: NavItem[] = [
     id: "stock",
     label: "Stock & Ledger",
     path: "/stock",
-    roles: ["storekeeper", "sales", "manager", "owner"],
+    roles: ["storekeeper", "sales", "accountant", "manager", "owner"],
     stageReady: true,
   },
   {
@@ -162,6 +162,7 @@ export function canConfirmPayment(
   paymentCreatedBy: string | null
 ): boolean {
   if (!["accountant", "manager", "owner"].includes(actorRole)) return false;
+  if (actorRole === "accountant") return true;
   if (paymentCreatedBy && paymentCreatedBy === actorStaffId) return false;
   return true;
 }

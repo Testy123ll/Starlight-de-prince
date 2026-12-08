@@ -45,8 +45,8 @@ describe("Role menu & permission isolation", () => {
     const acctPaths = getMenuForRole("accountant").map((m) => m.path);
     expect(acctPaths).toContain("/payments");
     expect(acctPaths).toContain("/debts");
-    expect(acctPaths).not.toContain("/sales/new");
-    expect(acctPaths).not.toContain("/releases");
+    expect(acctPaths).toContain("/sales/new");
+    expect(acctPaths).toContain("/releases");
     expect(acctPaths).not.toContain("/staff");
 
     const storePaths = getMenuForRole("storekeeper").map((m) => m.path);
@@ -83,9 +83,9 @@ describe("Role menu & permission isolation", () => {
     expect(canManageStaffAndBranches("sales")).toBe(false);
   });
 
-  it("blocks self-confirmation of payments and self-approval of refunds for everyone including Owner", () => {
+  it("allows branch Accountant payment confirmation while blocking leadership self-approval and refund self-approval", () => {
     expect(canConfirmPayment("staff-1", "owner", "staff-1")).toBe(false);
-    expect(canConfirmPayment("staff-1", "accountant", "staff-1")).toBe(false);
+    expect(canConfirmPayment("staff-1", "accountant", "staff-1")).toBe(true);
     expect(canConfirmPayment("staff-2", "accountant", "staff-1")).toBe(true);
     expect(canConfirmPayment("staff-2", "sales", "staff-1")).toBe(false);
 

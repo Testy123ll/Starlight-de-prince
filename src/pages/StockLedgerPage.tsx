@@ -19,7 +19,7 @@ import { EmptyState, ErrorState, LoadingState } from "@/components/ui/StateViews
 export function StockLedgerPage() {
   const { staff } = useAuth();
   const isLeadership = staff?.role === "owner" || staff?.role === "manager";
-  const canRecord = staff ? ["storekeeper", "manager", "owner"].includes(staff.role) : false;
+  const canRecord = staff ? ["storekeeper", "accountant", "manager", "owner"].includes(staff.role) : false;
 
   const [branches, setBranches] = useState<Branch[]>([]);
   const [branchId, setBranchId] = useState("");

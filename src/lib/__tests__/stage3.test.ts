@@ -38,8 +38,8 @@ describe("Stage 3 money, release, stock, and self-approval rules", () => {
     expect(managerApproved.ok).toBe(true);
   });
 
-  it("blocks self-approval of payments for everyone including Owner", () => {
-    expect(canConfirmPayment("acct-1", "accountant", "acct-1")).toBe(false);
+  it("allows unified branch Accountant payment confirmation while blocking Owner/Manager self-approval", () => {
+    expect(canConfirmPayment("acct-1", "accountant", "acct-1")).toBe(true);
     expect(canConfirmPayment("owner-1", "owner", "owner-1")).toBe(false);
     expect(canConfirmPayment("acct-1", "accountant", "sales-1")).toBe(true);
   });

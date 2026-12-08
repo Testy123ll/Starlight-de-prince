@@ -17,7 +17,7 @@ import { AdminSettingsPanel } from "@/pages/admin/AdminSettingsPanel";
 type AdminSection = "inventory" | "staff" | "customers" | "website" | "settings" | "reports";
 
 const SECTION_ROLES: Record<AdminSection, StaffRole[]> = {
-  inventory: ["storekeeper", "manager", "owner"],
+  inventory: ["storekeeper", "accountant", "manager", "owner"],
   staff: ["owner"],
   customers: ["sales", "accountant", "manager", "owner"],
   website: ["manager", "owner"],
@@ -84,7 +84,7 @@ export function AdminPage() {
       ) : currentTab === "customers" ? (
         <div className="space-y-4">
           <div className="flex flex-wrap gap-2">
-            {["sales", "manager", "owner"].includes(staff.role) ? (
+            {["sales", "accountant", "manager", "owner"].includes(staff.role) ? (
               <Button
                 size="sm"
                 variant={customerMode === "directory" ? "secondary" : "outline"}
