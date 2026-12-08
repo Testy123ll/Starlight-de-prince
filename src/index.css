@@ -1,0 +1,68 @@
+@import "tailwindcss";
+
+:root {
+  --bg-canvas: #FAF8F5;
+  --bg-surface: #FFFFFF;
+  --bg-subtle: #F3EFEA;
+  --accent-primary: #7C3F1D;
+  --accent-hover: #633115;
+  --accent-soft: #F7EDE6;
+  --text-primary: #181512;
+  --text-secondary: #575049;
+  --text-muted: #857D74;
+  --border-default: #E5DFD7;
+  --border-strong: #CFC6BA;
+}
+
+@layer base {
+  body {
+    font-family: 'Inter', system-ui, -apple-system, sans-serif;
+    background-color: var(--bg-canvas);
+    color: var(--text-primary);
+  }
+
+  .font-mono-tabular {
+    font-family: 'IBM Plex Mono', ui-monospace, SFMono-Regular, monospace;
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+@media print {
+  body {
+    background: #FFFFFF !important;
+    color: #000000 !important;
+  }
+
+  .no-print {
+    display: none !important;
+  }
+
+  .print-only-area {
+    display: block !important;
+    width: 100% !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: none !important;
+    box-shadow: none !important;
+  }
+
+  .print-paper-a4 {
+    width: 210mm;
+    max-width: 100%;
+    padding: 12mm;
+  }
+
+  .print-paper-80mm {
+    width: 80mm;
+    max-width: 80mm;
+    padding: 4mm;
+    font-size: 11px !important;
+  }
+
+  .print-paper-58mm {
+    width: 58mm;
+    max-width: 58mm;
+    padding: 3mm;
+    font-size: 10px !important;
+  }
+}

@@ -1,0 +1,16 @@
+User-agent: *
+Allow: /
+Disallow: /login
+Disallow: /overview
+Disallow: /dashboard
+Disallow: /staff
+Disallow: /branches
+Disallow: /sales
+Disallow: /receipts
+Disallow: /payments
+Disallow: /releases
+Disallow: /stock
+Disallow: /refunds
+Disallow: /debts
+Disallow: /products
+Disallow: /audit
