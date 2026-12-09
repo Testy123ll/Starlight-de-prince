@@ -32,7 +32,7 @@ export function AdminInventoryPanel() {
   const { staff } = useAuth();
   const isOwner = staff?.role === "owner";
   const isLeadership = staff?.role === "owner" || staff?.role === "manager";
-  const [subTab, setSubTab] = useState<InventorySubTab>(isOwner ? "products" : "receive");
+  const [subTab, setSubTab] = useState<InventorySubTab>(isLeadership ? "products" : "receive");
 
   const [branches, setBranches] = useState<Branch[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
@@ -290,7 +290,7 @@ export function AdminInventoryPanel() {
   });
 
   const tabs: Array<{ id: InventorySubTab; label: string }> = [
-    ...(isOwner ? [{ id: "products" as const, label: "Products, Images & Prices" }] : []),
+    ...(isLeadership ? [{ id: "products" as const, label: "Products, Prices & CSV" }] : []),
     { id: "receive", label: "Receive Stock & Suppliers" },
     { id: "adjustments", label: "Adjustments & Damage" },
     { id: "counts", label: "Stock Count" },
@@ -345,7 +345,7 @@ export function AdminInventoryPanel() {
         </div>
       ) : null}
 
-      {subTab === "products" && isOwner ? (
+      {subTab === "products" && isLeadership ? (
         <ProductsPage />
       ) : subTab === "ledger" ? (
         <StockLedgerPage />

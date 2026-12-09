@@ -4,16 +4,16 @@ export interface ParsedCsvProductRow {
   sku: string;
   name: string;
   board_type: string;
+  variant: string;
+  thickness: string;
+  size: string;
   brand: string;
-  length_mm: number;
-  width_mm: number;
-  thickness_mm: number;
-  grade: string;
   origin: "local" | "imported";
-  selling_price_kobo: number;
-  cost_price_kobo: number;
+  selling_price_kobo: number | null;
+  cost_price_kobo: number | null;
   low_stock_level: number;
   opening_stock: number;
+  show_on_website: boolean;
 }
 
 export interface CsvParseResult {
@@ -21,9 +21,10 @@ export interface CsvParseResult {
   errors: string[];
 }
 
-export const SAMPLE_PRODUCT_CSV = `sku,name,board_type,brand,length_mm,width_mm,thickness_mm,grade,origin,selling_price_naira,cost_price_naira,low_stock_level,opening_stock
-PLY-MAR-18,[Sample] Royal Marine Plywood 18mm,Plywood,Royal Timber,2440,1220,18,A,imported,42500,35000,20,50
-MDF-OAK-16,[Sample] Oak Veneer MDF 16mm,MDF,EuroPanel,2440,1220,16,A,imported,36500,29000,15,30`;
+export const SAMPLE_PRODUCT_CSV = `board_type,variant,thickness,size,origin,selling_price_naira,cost_price_naira,low_stock_level,opening_stock,show_on_website
+MDF,,3/4 inch,,local,,,,0,0,false
+HDF,straight,,,imported,,,,0,0,false
+Plywood,,1/2 inch,4x8 ft,local,18500,15000,10,40,true`;
 
 function splitCsvLine(line: string): string[] {
   const cells: string[] = [];
@@ -63,19 +64,9 @@ export function parseProductsCsv(csvText: string): CsvParseResult {
   }
 
   const headers = splitCsvLine(lines[0]).map((h) => h.toLowerCase());
-  const required = [
-    "sku",
-    "name",
-    "board_type",
-    "length_mm",
-    "width_mm",
-    "thickness_mm",
-    "origin",
-    "selling_price_naira",
-  ];
-  const missing = required.filter((col) => !headers.includes(col));
-  if (missing.length > 0) {
-    return { rows: [], errors: [`Missing required CSV columns: ${missing.join(", ")}`] };
+  const hasType = headers.includes("board_type") || headers.includes("type");
+  if (!hasType) {
+    return { rows: [], errors: ["Missing required CSV column: board_type (or type)"] };
   }
 
   const rows: ParsedCsvProductRow[] = [];
@@ -89,61 +80,66 @@ export function parseProductsCsv(csvText: string): CsvParseResult {
       rec[h] = values[i] ?? "";
     });
 
-    const sku = (rec.sku ?? "").toUpperCase();
-    const name = rec.name ?? "";
-    const boardType = rec.board_type ?? "";
-    const lengthMm = Number(rec.length_mm);
-    const widthMm = Number(rec.width_mm);
-    const thicknessMm = Number(rec.thickness_mm);
-    const originRaw = (rec.origin ?? "local").toLowerCase();
-    const sellingNaira = Number(rec.selling_price_naira);
-    const costNaira = Number(rec.cost_price_naira || "0");
-    const lowStock = Number(rec.low_stock_level || "10");
+    const boardType = (rec.board_type || rec.type || "").trim();
+    const variant = (rec.variant || "").trim();
+    const thickness = (rec.thickness || (rec.thickness_mm ? `${rec.thickness_mm}mm` : "")).trim();
+    const size = (
+      rec.size ||
+      (rec.length_mm && rec.width_mm ? `${rec.length_mm}x${rec.width_mm}mm` : "")
+    ).trim();
+    const name = (
+      rec.name ||
+      [boardType, variant, thickness].filter(Boolean).join(" ")
+    ).trim();
+    const sku = (rec.sku || "").trim().toUpperCase();
+    const originRaw = (rec.origin || "local").toLowerCase();
+
+    const sellingRaw = (rec.selling_price_naira ?? "").trim();
+    const costRaw = (rec.cost_price_naira ?? "").trim();
+    const sellingNaira = sellingRaw === "" ? null : Number(sellingRaw);
+    const costNaira = costRaw === "" ? null : Number(costRaw);
+    const lowStock = Number(rec.low_stock_level || "0");
     const openingStock = Number(rec.opening_stock || "0");
 
-    if (sku.length < 2) {
-      errors.push(`Row ${lineNo}: SKU must be at least 2 characters.`);
-      continue;
-    }
-    if (name.length < 2 || boardType.length < 2) {
-      errors.push(`Row ${lineNo}: name and board_type are required.`);
-      continue;
-    }
-    if (!Number.isInteger(lengthMm) || lengthMm <= 0 || !Number.isInteger(widthMm) || widthMm <= 0) {
-      errors.push(`Row ${lineNo}: length_mm and width_mm must be positive integers.`);
-      continue;
-    }
-    if (!Number.isFinite(thicknessMm) || thicknessMm <= 0) {
-      errors.push(`Row ${lineNo}: thickness_mm must be a positive number.`);
+    if (boardType.length < 2) {
+      errors.push(`Row ${lineNo}: board_type is required.`);
       continue;
     }
     if (originRaw !== "local" && originRaw !== "imported") {
       errors.push(`Row ${lineNo}: origin must be 'local' or 'imported'.`);
       continue;
     }
-    if (!Number.isFinite(sellingNaira) || sellingNaira < 0 || !Number.isFinite(costNaira) || costNaira < 0) {
-      errors.push(`Row ${lineNo}: prices must be non-negative numbers.`);
+    if (sellingNaira !== null && (!Number.isFinite(sellingNaira) || sellingNaira < 0)) {
+      errors.push(`Row ${lineNo}: selling_price_naira must be blank or non-negative.`);
       continue;
     }
-    if (!Number.isInteger(openingStock) || openingStock < 0) {
-      errors.push(`Row ${lineNo}: opening_stock must be a non-negative integer.`);
+    if (costNaira !== null && (!Number.isFinite(costNaira) || costNaira < 0)) {
+      errors.push(`Row ${lineNo}: cost_price_naira must be blank or non-negative.`);
       continue;
     }
+    if (!Number.isInteger(lowStock) || lowStock < 0 || !Number.isInteger(openingStock) || openingStock < 0) {
+      errors.push(`Row ${lineNo}: low_stock_level and opening_stock must be non-negative integers.`);
+      continue;
+    }
+
+    const sellingKobo = sellingNaira === null ? null : nairaToKobo(sellingNaira);
+    const costKobo = costNaira === null ? null : nairaToKobo(costNaira);
+    const wantsPublish = (rec.show_on_website || "").toLowerCase() === "true";
 
     rows.push({
       sku,
       name,
       board_type: boardType,
-      brand: rec.brand ?? "",
-      length_mm: lengthMm,
-      width_mm: widthMm,
-      thickness_mm: thicknessMm,
-      grade: rec.grade || "A",
+      variant,
+      thickness,
+      size,
+      brand: (rec.brand || "").trim(),
       origin: originRaw,
-      selling_price_kobo: nairaToKobo(sellingNaira),
-      cost_price_kobo: nairaToKobo(costNaira),
-      low_stock_level: Number.isInteger(lowStock) && lowStock >= 0 ? lowStock : 10,
+      selling_price_kobo: sellingKobo,
+      cost_price_kobo: costKobo,
+      low_stock_level: lowStock,
       opening_stock: openingStock,
+      show_on_website: Boolean(wantsPublish && sellingKobo !== null && sellingKobo > 0),
     });
   }
 

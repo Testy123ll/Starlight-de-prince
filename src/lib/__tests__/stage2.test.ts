@@ -3,16 +3,25 @@ import { parseProductsCsv, SAMPLE_PRODUCT_CSV } from "../csv";
 import { canAccessPath, getMenuForRole } from "../permissions";
 
 describe("CSV product and opening stock import parser", () => {
-  it("parses valid sample CSV rows into integer kobo and opening stock", () => {
+  it("parses valid sample CSV rows into integer kobo, text thickness, and opening stock", () => {
     const result = parseProductsCsv(SAMPLE_PRODUCT_CSV);
     expect(result.errors).toEqual([]);
-    expect(result.rows).toHaveLength(2);
+    expect(result.rows).toHaveLength(3);
     expect(result.rows[0]).toMatchObject({
-      sku: "PLY-MAR-18",
-      origin: "imported",
-      selling_price_kobo: 4250000,
-      cost_price_kobo: 3500000,
-      opening_stock: 50,
+      board_type: "MDF",
+      thickness: "3/4 inch",
+      selling_price_kobo: null,
+      opening_stock: 0,
+      show_on_website: false,
+    });
+    expect(result.rows[2]).toMatchObject({
+      board_type: "Plywood",
+      thickness: "1/2 inch",
+      origin: "local",
+      selling_price_kobo: 1850000,
+      cost_price_kobo: 1500000,
+      opening_stock: 40,
+      show_on_website: true,
     });
   });
 
@@ -27,7 +36,7 @@ BAD2,Test Board 2,Plywood,2440,1220,18,local,-500,5`;
 
   it("enforces missing required column error", () => {
     const result = parseProductsCsv("sku,name\nA1,Board");
-    expect(result.errors[0]).toContain("Missing required CSV columns");
+    expect(result.errors[0]).toContain("Missing required CSV column");
   });
 });
 

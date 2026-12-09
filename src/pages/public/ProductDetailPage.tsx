@@ -27,7 +27,7 @@ export function ProductDetailPage() {
   usePageMeta(
     product?.name ?? "Board Details",
     product
-      ? `${product.name} (${product.length_mm}x${product.width_mm}mm, ${product.thickness_mm}mm) from Starlight De Prince.`
+      ? `${product.name} from Starlight De Prince.`
       : "Board specifications and availability at Starlight De Prince."
   );
 
@@ -104,14 +104,16 @@ export function ProductDetailPage() {
                   <span className="font-semibold">{product.board_type}</span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-[#575049]">Dimensions</span>
+                  <span className="text-[#575049]">Size</span>
                   <span className="font-mono-tabular font-semibold">
-                    {product.length_mm} × {product.width_mm} mm
+                    {product.size || (product.length_mm && product.width_mm ? `${product.length_mm} × ${product.width_mm} mm` : "Standard")}
                   </span>
                 </div>
                 <div className="flex justify-between">
                   <span className="text-[#575049]">Thickness</span>
-                  <span className="font-mono-tabular font-semibold">{product.thickness_mm} mm</span>
+                  <span className="font-mono-tabular font-semibold">
+                    {product.thickness || (product.thickness_mm ? `${product.thickness_mm} mm` : "—")}
+                  </span>
                 </div>
                 {branches.map((b) => (
                   <div key={b.id} className="flex justify-between text-xs">

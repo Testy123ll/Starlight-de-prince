@@ -151,13 +151,16 @@ export function ShopHomePage() {
                         Sample Photo Placeholder
                       </span>
                       <span className="mt-1 text-xs text-[#575049]">
-                        {p.board_type} • {p.thickness_mm}mm
+                        {p.board_type}
+                        {(p.thickness || (p.thickness_mm ? `${p.thickness_mm}mm` : ""))
+                          ? ` • ${p.thickness || `${p.thickness_mm}mm`}`
+                          : ""}
                       </span>
                     </Link>
 
                     <div className="flex flex-wrap items-center gap-2">
                       <StatusBadge
-                        label={`${p.origin === "imported" ? "Imported" : "Local"} • Grade ${p.grade}`}
+                        label={`${p.origin === "imported" ? "Imported" : "Local"}${p.grade ? ` • Grade ${p.grade}` : ""}`}
                         tone="accent"
                       />
                       <StatusBadge
@@ -170,7 +173,12 @@ export function ShopHomePage() {
                       {p.name}
                     </Link>
                     <p className="text-xs text-[#575049]">
-                      {p.length_mm} × {p.width_mm} mm • {p.thickness_mm} mm
+                      {[
+                        p.size || (p.length_mm && p.width_mm ? `${p.length_mm} × ${p.width_mm} mm` : ""),
+                        p.thickness || (p.thickness_mm ? `${p.thickness_mm} mm` : ""),
+                      ]
+                        .filter(Boolean)
+                        .join(" • ")}
                     </p>
                   </div>
 

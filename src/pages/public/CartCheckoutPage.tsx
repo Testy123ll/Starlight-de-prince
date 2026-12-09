@@ -201,8 +201,13 @@ export function CartCheckoutPage({ mode }: { mode: "cart" | "checkout" }) {
                           {product.name}
                         </Link>
                         <div className="text-xs text-[#575049]">
-                          {product.thickness_mm}mm &middot; {product.length_mm}&times;
-                          {product.width_mm}mm{selectedColor ? ` • Color: ${selectedColor}` : ""}
+                          {[
+                            product.thickness || (product.thickness_mm ? `${product.thickness_mm}mm` : ""),
+                            product.size || (product.length_mm && product.width_mm ? `${product.length_mm}×${product.width_mm}mm` : ""),
+                            selectedColor ? `Color: ${selectedColor}` : "",
+                          ]
+                            .filter(Boolean)
+                            .join(" • ")}
                         </div>
                       </div>
                       <div className="text-right">

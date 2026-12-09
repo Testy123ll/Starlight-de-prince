@@ -208,7 +208,11 @@ export function NewSalePage() {
   }, [branchId, loadStockForBranch, online]);
 
   const totalKobo = useMemo(
-    () => cart.reduce((acc, line) => acc + line.product.selling_price_kobo * line.quantity, 0),
+    () =>
+      cart.reduce(
+        (acc, line) => acc + (line.product.selling_price_kobo ?? 0) * line.quantity,
+        0
+      ),
     [cart]
   );
 
@@ -227,6 +231,10 @@ export function NewSalePage() {
 
   const addProductToCart = (product: Product) => {
     setSubmitError(null);
+    if (product.selling_price_kobo === null || product.selling_price_kobo <= 0) {
+      setSubmitError(`"${product.name}" has no selling price set and cannot be sold yet.`);
+      return;
+    }
     const defaultColor = product.colors?.[0] ?? "";
     setCart((prev) => {
       const idx = prev.findIndex((l) => l.product.id === product.id);
@@ -312,9 +320,13 @@ export function NewSalePage() {
         productId: l.product.id,
         sku: l.product.sku,
         productName: l.product.name,
-        dimensions: `${l.product.length_mm}x${l.product.width_mm}x${l.product.thickness_mm}mm`,
+        dimensions:
+          [l.product.size, l.product.thickness].filter(Boolean).join(" ") ||
+          (l.product.length_mm && l.product.width_mm
+            ? `${l.product.length_mm}x${l.product.width_mm}x${l.product.thickness_mm ?? ""}mm`
+            : ""),
         quantity: l.quantity,
-        unitSellingPriceKobo: l.product.selling_price_kobo,
+        unitSellingPriceKobo: l.product.selling_price_kobo ?? 0,
       })),
       totalKobo,
       amountPaidKobo,
@@ -712,22 +724,30 @@ export function NewSalePage() {
               {filteredProducts.map((p) => {
                 const avail = stockMap.get(p.id)?.available_stock ?? 0;
                 const inCartQty = cart.find((l) => l.product.id === p.id)?.quantity ?? 0;
+                const noPrice = p.selling_price_kobo === null || p.selling_price_kobo <= 0;
                 return (
                   <button
                     key={p.id}
                     type="button"
+                    disabled={noPrice}
                     onClick={() => addProductToCart(p)}
-                    className="flex min-h-20 flex-col justify-between rounded-xl border border-[#E5DFD7] bg-[#FAF8F5] p-3 text-left transition-colors hover:border-[#7C3F1D] hover:bg-[#F7EDE6]/40 cursor-pointer"
+                    className={`flex min-h-20 flex-col justify-between rounded-xl border p-3 text-left transition-colors ${
+                      noPrice
+                        ? "border-[#E5DFD7] bg-[#F3EFEA] opacity-70 cursor-not-allowed"
+                        : "border-[#E5DFD7] bg-[#FAF8F5] hover:border-[#7C3F1D] hover:bg-[#F7EDE6]/40 cursor-pointer"
+                    }`}
                   >
                     <div className="flex w-full items-start justify-between gap-2">
                       <span className="text-sm font-semibold text-[#181512]">{p.name}</span>
                       {inCartQty > 0 ? (
                         <StatusBadge label={`${inCartQty} added`} tone="accent" />
+                      ) : noPrice ? (
+                        <StatusBadge label="No price" tone="warning" />
                       ) : null}
                     </div>
                     <div className="mt-2 flex w-full items-center justify-between gap-2">
                       <span className="font-mono-tabular text-sm font-bold text-[#7C3F1D]">
-                        {formatNairaFromKobo(p.selling_price_kobo)}
+                        {noPrice ? "Price not set" : formatNairaFromKobo(p.selling_price_kobo!)}
                       </span>
                       <StatusBadge
                         label={`${avail} avail`}
@@ -774,7 +794,7 @@ export function NewSalePage() {
                             {line.product.name}
                           </div>
                           <div className="font-mono-tabular text-xs text-[#575049]">
-                            {formatNairaFromKobo(line.product.selling_price_kobo)} each • {avail} avail
+                            {formatNairaFromKobo(line.product.selling_price_kobo ?? 0)} each • {avail} avail
                           </div>
                         </div>
                         <button
@@ -816,7 +836,7 @@ export function NewSalePage() {
                         </div>
 
                         <div className="font-mono-tabular text-sm font-bold text-[#181512]">
-                          {formatNairaFromKobo(line.product.selling_price_kobo * line.quantity)}
+                          {formatNairaFromKobo((line.product.selling_price_kobo ?? 0) * line.quantity)}
                         </div>
                       </div>
 

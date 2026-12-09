@@ -51,12 +51,17 @@ export function CataloguePage() {
     () => [...new Set(products.map((p) => p.board_type))].sort(),
     [products]
   );
+  const getThicknessLabel = (p: PublicProduct) =>
+    (p.thickness ?? "").trim() || (p.thickness_mm ? `${p.thickness_mm}mm` : "");
+  const getSizeLabel = (p: PublicProduct) =>
+    (p.size ?? "").trim() || (p.length_mm && p.width_mm ? `${p.length_mm}x${p.width_mm}mm` : "");
+
   const thicknesses = useMemo(
-    () => [...new Set(products.map((p) => String(p.thickness_mm)))].sort((a, b) => Number(a) - Number(b)),
+    () => [...new Set(products.map(getThicknessLabel).filter(Boolean))].sort(),
     [products]
   );
   const sizes = useMemo(
-    () => [...new Set(products.map((p) => `${p.length_mm}x${p.width_mm}`))].sort(),
+    () => [...new Set(products.map(getSizeLabel).filter(Boolean))].sort(),
     [products]
   );
 
@@ -66,8 +71,8 @@ export function CataloguePage() {
       return false;
     }
     if (typeFilter && p.board_type !== typeFilter) return false;
-    if (thicknessFilter && String(p.thickness_mm) !== thicknessFilter) return false;
-    if (sizeFilter && `${p.length_mm}x${p.width_mm}` !== sizeFilter) return false;
+    if (thicknessFilter && getThicknessLabel(p) !== thicknessFilter) return false;
+    if (sizeFilter && getSizeLabel(p) !== sizeFilter) return false;
     if (originFilter && p.origin !== originFilter) return false;
     return true;
   });
@@ -163,12 +168,13 @@ export function CataloguePage() {
                       Sample Photo Placeholder
                     </span>
                     <span className="mt-1 text-xs text-[#575049]">
-                      {p.board_type} • {p.thickness_mm}mm
+                      {p.board_type}
+                      {getThicknessLabel(p) ? ` • ${getThicknessLabel(p)}` : ""}
                     </span>
                   </Link>
                   <div className="flex flex-wrap items-center gap-2">
                     <StatusBadge
-                      label={`${p.origin === "imported" ? "Imported" : "Local"} • Grade ${p.grade}`}
+                      label={`${p.origin === "imported" ? "Imported" : "Local"}${p.grade ? ` • Grade ${p.grade}` : ""}`}
                       tone="accent"
                     />
                     <StatusBadge
@@ -180,7 +186,7 @@ export function CataloguePage() {
                     {p.name}
                   </Link>
                   <p className="text-xs text-[#575049]">
-                    {p.length_mm} × {p.width_mm} mm • {p.thickness_mm} mm • {p.brand || "Starlight"}
+                    {[getSizeLabel(p), getThicknessLabel(p), p.brand].filter(Boolean).join(" • ")}
                   </p>
                 </div>
 
