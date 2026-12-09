@@ -71,11 +71,13 @@ export interface Product {
   thickness_mm: number;
   grade: string;
   origin: "local" | "imported";
+  colors?: string[];
   selling_price_kobo: number;
   low_stock_level: number;
   image_url: string;
   is_active: boolean;
   show_on_website?: boolean;
+  colors?: string[];
 }
 
 export interface BranchStock {
@@ -111,6 +113,7 @@ export interface ReceiptItemDetail {
   sku: string;
   product_name: string;
   dimensions: string;
+  selected_color?: string;
   quantity: number;
   unit_selling_price_kobo: number;
   line_total_kobo: number;
@@ -294,6 +297,7 @@ export interface PublicProduct {
   thickness_mm: number;
   grade: string;
   origin: "local" | "imported";
+  colors?: string[];
   selling_price_kobo: number;
   total_available: number;
   stock_by_branch: Record<string, number>;

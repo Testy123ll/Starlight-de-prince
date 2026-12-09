@@ -181,10 +181,10 @@ export function CartCheckoutPage({ mode }: { mode: "cart" | "checkout" }) {
           <div className="grid gap-8 lg:grid-cols-12">
             {/* Cart items */}
             <div className="space-y-3 lg:col-span-7">
-              {items.map(({ product, quantity }) => {
+              {items.map(({ product, quantity, selectedColor }) => {
                 const branchStock = branchId ? (product.stock_by_branch[branchId] ?? 0) : null;
                 return (
-                  <Card key={product.id} className="space-y-3">
+                  <Card key={`${product.id}-${selectedColor ?? ""}`} className="space-y-3">
                     <div className="flex flex-wrap items-start justify-between gap-3">
                       <div>
                         <div className="flex flex-wrap items-center gap-2">
@@ -202,7 +202,7 @@ export function CartCheckoutPage({ mode }: { mode: "cart" | "checkout" }) {
                         </Link>
                         <div className="text-xs text-[#575049]">
                           {product.thickness_mm}mm &middot; {product.length_mm}&times;
-                          {product.width_mm}mm
+                          {product.width_mm}mm{selectedColor ? ` • Color: ${selectedColor}` : ""}
                         </div>
                       </div>
                       <div className="text-right">
@@ -221,7 +221,7 @@ export function CartCheckoutPage({ mode }: { mode: "cart" | "checkout" }) {
                           size="sm"
                           variant="outline"
                           aria-label={`Decrease quantity of ${product.name}`}
-                          onClick={() => updateQty(product.id, quantity - 1)}
+                          onClick={() => updateQty(product.id, quantity - 1, selectedColor ?? "")}
                         >
                           <Minus className="h-3.5 w-3.5" />
                         </Button>
@@ -232,7 +232,7 @@ export function CartCheckoutPage({ mode }: { mode: "cart" | "checkout" }) {
                           size="sm"
                           variant="outline"
                           aria-label={`Increase quantity of ${product.name}`}
-                          onClick={() => updateQty(product.id, quantity + 1)}
+                          onClick={() => updateQty(product.id, quantity + 1, selectedColor ?? "")}
                         >
                           <Plus className="h-3.5 w-3.5" />
                         </Button>
@@ -250,7 +250,7 @@ export function CartCheckoutPage({ mode }: { mode: "cart" | "checkout" }) {
                       <Button
                         size="sm"
                         variant="ghost"
-                        onClick={() => removeItem(product.id)}
+                        onClick={() => removeItem(product.id, selectedColor ?? "")}
                         className="text-[#991B1B] hover:bg-[#FEE2E2] hover:text-[#991B1B]"
                       >
                         <Trash2 className="h-4 w-4" />

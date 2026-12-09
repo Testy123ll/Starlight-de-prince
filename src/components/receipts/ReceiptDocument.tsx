@@ -87,7 +87,10 @@ export function ReceiptDocument({
         {receipt.items.map((item) => (
           <div key={item.id} className="flex items-start justify-between gap-2 text-xs">
             <div className="min-w-0 flex-1">
-              <div className="font-semibold text-[#181512]">{item.product_name}</div>
+              <div className="font-semibold text-[#181512]">
+                {item.product_name}
+                {item.selected_color ? ` (${item.selected_color})` : ""}
+              </div>
               <div className="text-[11px] text-[#575049]">
                 {item.quantity} × {formatNairaFromKobo(item.unit_selling_price_kobo)} ({item.dimensions})
               </div>

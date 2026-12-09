@@ -4,15 +4,16 @@ import type { PublicProduct } from "@/types/database";
 export interface CartItem {
   product: PublicProduct;
   quantity: number;
+  selectedColor?: string;
 }
 
 interface CartState {
   items: CartItem[];
   totalCount: number;
   totalKobo: number;
-  addItem: (product: PublicProduct, qty?: number) => void;
-  updateQty: (productId: string, qty: number) => void;
-  removeItem: (productId: string) => void;
+  addItem: (product: PublicProduct, qty?: number, selectedColor?: string) => void;
+  updateQty: (productId: string, qty: number, selectedColor?: string) => void;
+  removeItem: (productId: string, selectedColor?: string) => void;
   clearCart: () => void;
 }
 
@@ -37,30 +38,41 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     }
   }, [items]);
 
-  const addItem = useCallback((product: PublicProduct, qty = 1) => {
+  const addItem = useCallback((product: PublicProduct, qty = 1, selectedColor?: string) => {
+    const color = (selectedColor ?? product.colors?.[0] ?? "").trim();
     setItems((prev) => {
-      const idx = prev.findIndex((i) => i.product.id === product.id);
+      const idx = prev.findIndex(
+        (i) => i.product.id === product.id && (i.selectedColor ?? "") === color
+      );
       if (idx >= 0) {
         return prev.map((it, i) =>
           i === idx ? { ...it, product, quantity: it.quantity + qty } : it
         );
       }
-      return [...prev, { product, quantity: qty }];
+      return [...prev, { product, quantity: qty, selectedColor: color }];
     });
   }, []);
 
-  const updateQty = useCallback((productId: string, qty: number) => {
+  const updateQty = useCallback((productId: string, qty: number, selectedColor = "") => {
     if (qty <= 0) {
-      setItems((prev) => prev.filter((i) => i.product.id !== productId));
+      setItems((prev) =>
+        prev.filter((i) => !(i.product.id === productId && (i.selectedColor ?? "") === selectedColor))
+      );
       return;
     }
     setItems((prev) =>
-      prev.map((it) => (it.product.id === productId ? { ...it, quantity: qty } : it))
+      prev.map((it) =>
+        it.product.id === productId && (it.selectedColor ?? "") === selectedColor
+          ? { ...it, quantity: qty }
+          : it
+      )
     );
   }, []);
 
-  const removeItem = useCallback((productId: string) => {
-    setItems((prev) => prev.filter((i) => i.product.id !== productId));
+  const removeItem = useCallback((productId: string, selectedColor = "") => {
+    setItems((prev) =>
+      prev.filter((i) => !(i.product.id === productId && (i.selectedColor ?? "") === selectedColor))
+    );
   }, []);
 
   const clearCart = useCallback(() => setItems([]), []);

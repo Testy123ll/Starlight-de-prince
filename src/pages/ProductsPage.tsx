@@ -47,6 +47,7 @@ export function ProductsPage() {
   const [costNaira, setCostNaira] = useState("");
   const [lowStockLevel, setLowStockLevel] = useState("15");
   const [openingStock, setOpeningStock] = useState("0");
+  const [colorsInput, setColorsInput] = useState("");
   const [targetBranchId, setTargetBranchId] = useState("");
   const [imageFile, setImageFile] = useState<File | null>(null);
   const [saving, setSaving] = useState(false);
@@ -135,6 +136,7 @@ export function ProductsPage() {
     setCostNaira("");
     setLowStockLevel("15");
     setOpeningStock("0");
+    setColorsInput("");
     setImageFile(null);
   };
 
@@ -153,6 +155,7 @@ export function ProductsPage() {
     setCostNaira(String(p.cost_price_kobo / 100));
     setLowStockLevel(String(p.low_stock_level));
     setOpeningStock("0");
+    setColorsInput((p.colors ?? []).join(", "));
     setImageFile(null);
     setFormMsg(null);
     window.scrollTo({ top: 0, behavior: "smooth" });
@@ -196,7 +199,7 @@ export function ProductsPage() {
         uploadedPath = path;
       }
 
-      const { error: rpcErr } = await supabase.rpc("upsert_product_with_cost", {
+      const { data: savedProdId, error: rpcErr } = await supabase.rpc("upsert_product_with_cost", {
         p_product_id: editingId,
         p_sku: sku,
         p_name: name,
@@ -217,6 +220,17 @@ export function ProductsPage() {
       });
 
       if (rpcErr) throw new Error(rpcErr.message);
+
+      const targetProdId = editingId ?? (savedProdId as string);
+      const parsedColors = colorsInput
+        .split(",")
+        .map((c) => c.trim())
+        .filter((c) => c.length > 0);
+      const { error: colErr } = await supabase.rpc("set_product_colors", {
+        p_product_id: targetProdId,
+        p_colors: parsedColors,
+      });
+      if (colErr) throw new Error(colErr.message);
 
       setFormMsg({
         type: "ok",
@@ -371,6 +385,35 @@ export function ProductsPage() {
             </>
           ) : null}
 
+          <div className="sm:col-span-2 flex flex-col gap-1.5">
+            <Input
+              label="Available Colors (type with keyboard, comma-separated)"
+              placeholder="e.g. White, Walnut, Black, Mahogany, Teak"
+              value={colorsInput}
+              onChange={(e) => setColorsInput(e.target.value)}
+            />
+            <div className="flex flex-wrap gap-1.5">
+              {["White", "Black", "Walnut", "Mahogany", "Teak", "Oak", "Cream"].map((preset) => (
+                <button
+                  key={preset}
+                  type="button"
+                  onClick={() => {
+                    const current = colorsInput
+                      .split(",")
+                      .map((c) => c.trim())
+                      .filter(Boolean);
+                    if (!current.includes(preset)) {
+                      setColorsInput([...current, preset].join(", "));
+                    }
+                  }}
+                  className="rounded-full border border-[#CFC6BA] bg-[#FAF8F5] px-2.5 py-0.5 text-[11px] font-medium text-[#181512] hover:bg-[#F7EDE6] cursor-pointer"
+                >
+                  + {preset}
+                </button>
+              ))}
+            </div>
+          </div>
+
           <div className="flex flex-col gap-1.5">
             <label htmlFor="prod-img" className="text-xs font-medium text-[#181512]">
               Product Image (JPEG/PNG/WebP, max 2MB)
@@ -510,6 +553,18 @@ export function ProductsPage() {
                     <p className="text-xs text-[#575049]">
                       {p.length_mm} × {p.width_mm} × {p.thickness_mm} mm • {p.origin} • Grade {p.grade}
                     </p>
+                    {p.colors && p.colors.length > 0 ? (
+                      <div className="flex flex-wrap gap-1">
+                        {p.colors.map((c) => (
+                          <span
+                            key={c}
+                            className="rounded-full border border-[#E5DFD7] bg-[#FAF8F5] px-2 py-0.5 text-[11px] font-medium text-[#575049]"
+                          >
+                            {c}
+                          </span>
+                        ))}
+                      </div>
+                    ) : null}
                   </div>
 
                   <div className="flex items-center justify-between border-t border-[#E5DFD7] pt-3">

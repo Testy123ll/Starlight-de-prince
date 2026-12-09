@@ -43,6 +43,7 @@ import { ErrorState, LoadingState } from "@/components/ui/StateViews";
 interface CartLine {
   product: Product;
   quantity: number;
+  selectedColor: string;
 }
 
 export function syncStatusBadge(status: OfflineSyncStatus): {
@@ -226,13 +227,20 @@ export function NewSalePage() {
 
   const addProductToCart = (product: Product) => {
     setSubmitError(null);
+    const defaultColor = product.colors?.[0] ?? "";
     setCart((prev) => {
       const idx = prev.findIndex((l) => l.product.id === product.id);
       if (idx >= 0) {
         return prev.map((l, i) => (i === idx ? { ...l, quantity: l.quantity + 1 } : l));
       }
-      return [...prev, { product, quantity: 1 }];
+      return [...prev, { product, quantity: 1, selectedColor: defaultColor }];
     });
+  };
+
+  const updateLineColor = (productId: string, selectedColor: string) => {
+    setCart((prev) =>
+      prev.map((l) => (l.product.id === productId ? { ...l, selectedColor } : l))
+    );
   };
 
   const updateLineQty = (productId: string, nextQty: number) => {
@@ -390,7 +398,11 @@ export function NewSalePage() {
       const { data: created, error: rpcErr } = await supabase.rpc("create_staff_receipt", {
         p_branch_id: branchId,
         p_customer_id: selectedCustomerId || null,
-        p_items: cart.map((l) => ({ product_id: l.product.id, quantity: l.quantity })),
+        p_items: cart.map((l) => ({
+          product_id: l.product.id,
+          quantity: l.quantity,
+          selected_color: l.selectedColor.trim(),
+        })),
         p_amount_paid_kobo: amountPaidKobo,
         p_payment_method: paymentMethod,
         p_payment_reference: paymentReference.trim(),
@@ -806,6 +818,46 @@ export function NewSalePage() {
                         <div className="font-mono-tabular text-sm font-bold text-[#181512]">
                           {formatNairaFromKobo(line.product.selling_price_kobo * line.quantity)}
                         </div>
+                      </div>
+
+                      <div className="mt-2.5 flex flex-wrap items-center gap-2">
+                        <span className="text-xs font-medium text-[#575049]">Color:</span>
+                        {line.product.colors && line.product.colors.length > 0 ? (
+                          <select
+                            aria-label={`Color for ${line.product.name}`}
+                            value={
+                              line.product.colors.includes(line.selectedColor)
+                                ? line.selectedColor
+                                : "__custom__"
+                            }
+                            onChange={(e) => {
+                              if (e.target.value !== "__custom__") {
+                                updateLineColor(line.product.id, e.target.value);
+                              } else {
+                                updateLineColor(line.product.id, "");
+                              }
+                            }}
+                            className="min-h-10 rounded-lg border border-[#E5DFD7] bg-white px-2.5 text-xs font-medium text-[#181512]"
+                          >
+                            {line.product.colors.map((c) => (
+                              <option key={c} value={c}>
+                                {c}
+                              </option>
+                            ))}
+                            <option value="__custom__">Type custom color...</option>
+                          </select>
+                        ) : null}
+                        {!line.product.colors?.length ||
+                        !line.product.colors.includes(line.selectedColor) ? (
+                          <input
+                            type="text"
+                            placeholder="Type color (e.g. White)"
+                            value={line.selectedColor}
+                            onChange={(e) => updateLineColor(line.product.id, e.target.value)}
+                            aria-label={`Custom color for ${line.product.name}`}
+                            className="min-h-10 flex-1 rounded-lg border border-[#E5DFD7] bg-white px-2.5 text-xs text-[#181512]"
+                          />
+                        ) : null}
                       </div>
 
                       {over ? (

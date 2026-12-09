@@ -20,6 +20,7 @@ export function ProductDetailPage() {
   const [product, setProduct] = useState<PublicProduct | null>(null);
   const [branches, setBranches] = useState<PublicBranch[]>([]);
   const [qty, setQty] = useState(1);
+  const [selectedColor, setSelectedColor] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -43,6 +44,7 @@ export function ProductDetailPage() {
         const found = (cat.products ?? []).find((p) => p.id === id) ?? null;
         if (!found) setError("Product not found");
         setProduct(found);
+        setSelectedColor(found?.colors?.[0] ?? "");
       }
       setLoading(false);
     }
@@ -121,6 +123,26 @@ export function ProductDetailPage() {
                 ))}
               </div>
 
+              {product.colors && product.colors.length > 0 ? (
+                <div className="space-y-1.5">
+                  <label htmlFor="detail-color" className="text-sm font-semibold text-[#181512]">
+                    Select Color
+                  </label>
+                  <select
+                    id="detail-color"
+                    value={selectedColor}
+                    onChange={(e) => setSelectedColor(e.target.value)}
+                    className="min-h-11 w-full rounded-[10px] border border-[#E5DFD7] bg-white px-3 text-sm"
+                  >
+                    {product.colors.map((c) => (
+                      <option key={c} value={c}>
+                        {c}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              ) : null}
+
               <div className="flex items-center justify-between">
                 <span className="text-sm font-semibold">Quantity</span>
                 <div className="flex items-center gap-2">
@@ -152,7 +174,7 @@ export function ProductDetailPage() {
                 <Button
                   disabled={product.total_available <= 0}
                   onClick={() => {
-                    addItem(product, qty);
+                    addItem(product, qty, selectedColor);
                     navigate("/cart");
                   }}
                 >
