@@ -15,7 +15,7 @@ const PUBLIC_LINKS = [
 ];
 
 export const WHATSAPP_LINK =
-  "https://wa.me/2348007827544?text=Hello%20Starlight%20De%20Prince%2C%20I%20would%20like%20to%20inquire%20about%20boards.";
+  "https://wa.me/2348074809067?text=Hello%20Starlight%20De%20Prince%2C%20I%20would%20like%20to%20inquire%20about%20boards.";
 
 export function PublicShell({ children }: { children: React.ReactNode }) {
   const { totalCount, totalKobo } = useCart();
