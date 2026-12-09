@@ -172,13 +172,20 @@ export function RoleHomePage() {
                 </div>
                 <div className="text-base font-semibold text-[#181512]">{p.name}</div>
                 <div className="text-xs text-[#575049]">
-                  {p.length_mm} × {p.width_mm} mm • {p.thickness_mm} mm
+                  {[
+                    p.size || (p.length_mm && p.width_mm ? `${p.length_mm} × ${p.width_mm} mm` : ""),
+                    p.thickness || (p.thickness_mm ? `${p.thickness_mm} mm` : ""),
+                  ]
+                    .filter(Boolean)
+                    .join(" • ") || p.board_type}
                 </div>
                 <div className="flex items-baseline justify-between border-t border-[#E5DFD7] pt-2.5">
                   <div>
                     <div className="text-[11px] text-[#575049]">Selling Price</div>
                     <div className="font-mono-tabular text-lg font-bold text-[#181512]">
-                      {formatNairaFromKobo(p.selling_price_kobo)}
+                      {p.selling_price_kobo !== null
+                        ? formatNairaFromKobo(p.selling_price_kobo)
+                        : "Price not set"}
                     </div>
                   </div>
                   {showCosts && p.cost_price_kobo != null ? (

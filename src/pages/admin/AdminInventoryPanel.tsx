@@ -30,7 +30,6 @@ const ADJ_TONE: Record<string, BadgeTone> = {
 
 export function AdminInventoryPanel() {
   const { staff } = useAuth();
-  const isOwner = staff?.role === "owner";
   const isLeadership = staff?.role === "owner" || staff?.role === "manager";
   const [subTab, setSubTab] = useState<InventorySubTab>(isLeadership ? "products" : "receive");
 
