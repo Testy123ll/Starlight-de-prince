@@ -77,7 +77,6 @@ export interface Product {
   image_url: string;
   is_active: boolean;
   show_on_website?: boolean;
-  colors?: string[];
 }
 
 export interface BranchStock {
