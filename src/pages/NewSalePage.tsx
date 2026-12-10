@@ -41,6 +41,7 @@ import { StatusBadge, type BadgeTone } from "@/components/ui/StatusBadge";
 import { ErrorState, LoadingState } from "@/components/ui/StateViews";
 
 interface CartLine {
+  lineKey: string;
   product: Product;
   quantity: number;
   selectedColor: string;
@@ -223,9 +224,13 @@ export function NewSalePage() {
   }, [amountPaidNaira]);
 
   const oversellIssues = useMemo(() => {
+    const qtyByProduct = new Map<string, number>();
+    for (const line of cart) {
+      qtyByProduct.set(line.product.id, (qtyByProduct.get(line.product.id) ?? 0) + line.quantity);
+    }
     return cart.filter((line) => {
       const avail = stockMap.get(line.product.id)?.available_stock ?? 0;
-      return line.quantity > avail;
+      return (qtyByProduct.get(line.product.id) ?? 0) > avail;
     });
   }, [cart, stockMap]);
 
@@ -241,24 +246,42 @@ export function NewSalePage() {
       if (idx >= 0) {
         return prev.map((l, i) => (i === idx ? { ...l, quantity: l.quantity + 1 } : l));
       }
-      return [...prev, { product, quantity: 1, selectedColor: defaultColor }];
+      return [
+        ...prev,
+        { lineKey: crypto.randomUUID(), product, quantity: 1, selectedColor: defaultColor },
+      ];
     });
   };
 
-  const updateLineColor = (productId: string, selectedColor: string) => {
+  const addAnotherColorLine = (product: Product) => {
+    setSubmitError(null);
+    setCart((prev) => {
+      const usedColors = new Set(
+        prev.filter((l) => l.product.id === product.id).map((l) => l.selectedColor)
+      );
+      const nextColor =
+        (product.colors ?? []).find((c) => !usedColors.has(c)) ?? product.colors?.[0] ?? "";
+      return [
+        ...prev,
+        { lineKey: crypto.randomUUID(), product, quantity: 1, selectedColor: nextColor },
+      ];
+    });
+  };
+
+  const updateLineColor = (lineKey: string, selectedColor: string) => {
     setCart((prev) =>
-      prev.map((l) => (l.product.id === productId ? { ...l, selectedColor } : l))
+      prev.map((l) => (l.lineKey === lineKey ? { ...l, selectedColor } : l))
     );
   };
 
-  const updateLineQty = (productId: string, nextQty: number) => {
+  const updateLineQty = (lineKey: string, nextQty: number) => {
     setSubmitError(null);
     if (nextQty <= 0) {
-      setCart((prev) => prev.filter((l) => l.product.id !== productId));
+      setCart((prev) => prev.filter((l) => l.lineKey !== lineKey));
       return;
     }
     setCart((prev) =>
-      prev.map((l) => (l.product.id === productId ? { ...l, quantity: nextQty } : l))
+      prev.map((l) => (l.lineKey === lineKey ? { ...l, quantity: nextQty } : l))
     );
   };
 
@@ -727,7 +750,9 @@ export function NewSalePage() {
             <div className="grid gap-2.5 sm:grid-cols-2">
               {filteredProducts.map((p) => {
                 const avail = stockMap.get(p.id)?.available_stock ?? 0;
-                const inCartQty = cart.find((l) => l.product.id === p.id)?.quantity ?? 0;
+                const inCartQty = cart
+                  .filter((l) => l.product.id === p.id)
+                  .reduce((sum, l) => sum + l.quantity, 0);
                 const noPrice = p.selling_price_kobo === null || p.selling_price_kobo <= 0;
                 return (
                   <button
@@ -784,10 +809,13 @@ export function NewSalePage() {
               <div className="space-y-2.5">
                 {cart.map((line) => {
                   const avail = stockMap.get(line.product.id)?.available_stock ?? 0;
-                  const over = line.quantity > avail;
+                  const totalForProd = cart
+                    .filter((l) => l.product.id === line.product.id)
+                    .reduce((s, l) => s + l.quantity, 0);
+                  const over = totalForProd > avail;
                   return (
                     <div
-                      key={line.product.id}
+                      key={line.lineKey}
                       className={`rounded-xl border p-3 ${
                         over ? "border-[#FCA5A5] bg-[#FEF2F2]" : "border-[#E5DFD7] bg-[#FAF8F5]"
                       }`}
@@ -803,7 +831,7 @@ export function NewSalePage() {
                         </div>
                         <button
                           type="button"
-                          onClick={() => updateLineQty(line.product.id, 0)}
+                          onClick={() => updateLineQty(line.lineKey, 0)}
                           aria-label={`Remove ${line.product.name}`}
                           className="flex h-10 w-10 items-center justify-center rounded-lg text-[#991B1B] hover:bg-[#FEE2E2] cursor-pointer"
                         >
@@ -815,7 +843,7 @@ export function NewSalePage() {
                         <div className="flex items-center gap-1.5">
                           <button
                             type="button"
-                            onClick={() => updateLineQty(line.product.id, line.quantity - 1)}
+                            onClick={() => updateLineQty(line.lineKey, line.quantity - 1)}
                             className="flex h-11 w-11 items-center justify-center rounded-lg border border-[#CFC6BA] bg-white cursor-pointer"
                           >
                             <Minus className="h-4 w-4" />
@@ -825,14 +853,14 @@ export function NewSalePage() {
                             min={1}
                             value={line.quantity}
                             onChange={(e) =>
-                              updateLineQty(line.product.id, Math.max(1, Number(e.target.value) || 1))
+                              updateLineQty(line.lineKey, Math.max(1, Number(e.target.value) || 1))
                             }
                             aria-label={`Quantity for ${line.product.name}`}
                             className="h-11 w-16 rounded-lg border border-[#E5DFD7] bg-white text-center font-mono-tabular text-sm font-semibold"
                           />
                           <button
                             type="button"
-                            onClick={() => updateLineQty(line.product.id, line.quantity + 1)}
+                            onClick={() => updateLineQty(line.lineKey, line.quantity + 1)}
                             className="flex h-11 w-11 items-center justify-center rounded-lg border border-[#CFC6BA] bg-white cursor-pointer"
                           >
                             <Plus className="h-4 w-4" />
@@ -856,9 +884,9 @@ export function NewSalePage() {
                             }
                             onChange={(e) => {
                               if (e.target.value !== "__custom__") {
-                                updateLineColor(line.product.id, e.target.value);
+                                updateLineColor(line.lineKey, e.target.value);
                               } else {
-                                updateLineColor(line.product.id, "");
+                                updateLineColor(line.lineKey, "");
                               }
                             }}
                             className="min-h-10 rounded-lg border border-[#E5DFD7] bg-white px-2.5 text-xs font-medium text-[#181512]"
@@ -877,11 +905,18 @@ export function NewSalePage() {
                             type="text"
                             placeholder="Type color (e.g. White)"
                             value={line.selectedColor}
-                            onChange={(e) => updateLineColor(line.product.id, e.target.value)}
+                            onChange={(e) => updateLineColor(line.lineKey, e.target.value)}
                             aria-label={`Custom color for ${line.product.name}`}
                             className="min-h-10 flex-1 rounded-lg border border-[#E5DFD7] bg-white px-2.5 text-xs text-[#181512]"
                           />
                         ) : null}
+                        <button
+                          type="button"
+                          onClick={() => addAnotherColorLine(line.product)}
+                          className="ml-auto rounded-lg border border-[#CFC6BA] bg-white px-2.5 py-1.5 text-[11px] font-semibold text-[#7C3F1D] hover:bg-[#F7EDE6] cursor-pointer"
+                        >
+                          + Add another color
+                        </button>
                       </div>
 
                       {over ? (
