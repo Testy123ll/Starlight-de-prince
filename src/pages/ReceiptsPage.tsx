@@ -9,6 +9,7 @@ import {
   ReceiptDocument,
   type PrintPaperSize,
 } from "@/components/receipts/ReceiptDocument";
+import { ReceiptPaymentPanel } from "@/components/receipts/ReceiptPaymentPanel";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { Input } from "@/components/ui/Input";
@@ -107,6 +108,24 @@ export function ReceiptsPage() {
 
         <ReceiptDocument receipt={selectedDetail} paperSize={paperSize} />
 
+        <ReceiptPaymentPanel
+          receipt={selectedDetail}
+          onReceiptUpdated={(updated) => {
+            setSelectedDetail(updated);
+            setReceipts((prev) =>
+              prev.map((r) =>
+                r.id === updated.id
+                  ? {
+                      ...r,
+                      status: updated.status,
+                      confirmed_paid_kobo: updated.confirmed_paid_kobo,
+                    }
+                  : r
+              )
+            );
+          }}
+        />
+
         {shareMsg ? (
           <p className="no-print text-center text-sm font-medium text-[#166534]">{shareMsg}</p>
         ) : null}
@@ -131,7 +150,7 @@ export function ReceiptsPage() {
         <div>
           <h1 className="text-2xl font-bold text-[#181512]">Receipts</h1>
           <p className="text-sm text-[#575049]">
-            Search receipts by number, customer name, or phone and reprint in A4, 80mm, or 58mm.
+            Open any receipt to confirm payments (full, part, or split Cash/Transfer/POS) and print in A4, 80mm, or 58mm.
           </p>
         </div>
         <StatusBadge label={`${receipts.length} Shown`} tone="accent" />
@@ -214,7 +233,9 @@ export function ReceiptsPage() {
                     onClick={() => void handleOpenReceipt(r.id)}
                   >
                     <Printer className="h-4 w-4" />
-                    Reprint
+                    {r.status !== "cancelled" && r.confirmed_paid_kobo < r.total_kobo
+                      ? "Open / Confirm"
+                      : "Reprint"}
                   </Button>
                 </div>
               </Card>

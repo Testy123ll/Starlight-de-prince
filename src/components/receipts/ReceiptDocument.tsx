@@ -133,6 +133,28 @@ export function ReceiptDocument({
         </div>
       </div>
 
+      {receipt.payments.some((p) => p.status === "confirmed" || p.status === "pending") ? (
+        <div className="mt-2.5 border-t border-dashed border-[#CFC6BA] pt-2 font-mono-tabular text-[11px] text-[#575049]">
+          <div className="mb-1 font-semibold uppercase text-[#181512]">Payments</div>
+          <div className="space-y-0.5">
+            {receipt.payments
+              .filter((p) => p.status === "confirmed" || p.status === "pending")
+              .map((p) => (
+                <div key={p.id} className="flex justify-between gap-2">
+                  <span>
+                    {p.method === "transfer" ? "TRANSFER" : p.method.toUpperCase()}
+                    {p.status === "pending" ? " (Pending)" : ""}
+                    {p.reference ? ` • ${p.reference}` : ""}
+                  </span>
+                  <span className="font-semibold text-[#181512]">
+                    {formatNairaFromKobo(p.amount_kobo)}
+                  </span>
+                </div>
+              ))}
+          </div>
+        </div>
+      ) : null}
+
       {isOfflineCopy ? (
         <div className="mt-3 rounded bg-[#F1F5F9] p-2 font-mono-tabular text-[11px] font-semibold text-[#475569]">
           NOT YET SYNCED: Recorded offline. Official receipt number will be assigned when synced online.

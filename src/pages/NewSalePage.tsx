@@ -34,6 +34,7 @@ import type {
   ReceiptDetail,
 } from "@/types/database";
 import { ReceiptDocument, type PrintPaperSize } from "@/components/receipts/ReceiptDocument";
+import { ReceiptPaymentPanel } from "@/components/receipts/ReceiptPaymentPanel";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { Input } from "@/components/ui/Input";
@@ -45,6 +46,22 @@ interface CartLine {
   product: Product;
   quantity: number;
   selectedColor: string;
+}
+
+interface SalePaymentLine {
+  id: string;
+  amountNaira: string;
+  method: PaymentMethod;
+  reference: string;
+}
+
+function makeSalePaymentLine(method: PaymentMethod = "cash", amountNaira = ""): SalePaymentLine {
+  return {
+    id: crypto.randomUUID(),
+    amountNaira,
+    method,
+    reference: "",
+  };
 }
 
 export function syncStatusBadge(status: OfflineSyncStatus): {
@@ -76,6 +93,8 @@ export function NewSalePage() {
   } = useOffline();
   const [searchParams] = useSearchParams();
   const isLeadership = staff?.role === "owner" || staff?.role === "manager";
+  const canConfirmPayments =
+    staff?.role === "accountant" || staff?.role === "manager" || staff?.role === "owner";
 
   const [branches, setBranches] = useState<Branch[]>([]);
   const [branchId, setBranchId] = useState("");
@@ -93,9 +112,10 @@ export function NewSalePage() {
 
   const [productQuery, setProductQuery] = useState("");
   const [cart, setCart] = useState<CartLine[]>([]);
-  const [amountPaidNaira, setAmountPaidNaira] = useState("");
-  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>("cash");
-  const [paymentReference, setPaymentReference] = useState("");
+  const [paymentLines, setPaymentLines] = useState<SalePaymentLine[]>([
+    makeSalePaymentLine("cash"),
+  ]);
+  const [confirmImmediately, setConfirmImmediately] = useState(true);
   const [isCreditSale, setIsCreditSale] = useState(false);
   const [allowOversell, setAllowOversell] = useState(false);
 
@@ -217,11 +237,26 @@ export function NewSalePage() {
     [cart]
   );
 
-  const amountPaidKobo = useMemo(() => {
-    const val = Number(amountPaidNaira || "0");
-    if (!Number.isFinite(val) || val < 0) return 0;
-    return nairaToKobo(val);
-  }, [amountPaidNaira]);
+  const validPaymentLines = useMemo(
+    () =>
+      paymentLines
+        .map((l) => {
+          const val = Number(l.amountNaira || "0");
+          const amountKobo = Number.isFinite(val) && val > 0 ? nairaToKobo(val) : 0;
+          return { ...l, amountKobo };
+        })
+        .filter((l) => l.amountKobo > 0),
+    [paymentLines]
+  );
+
+  const amountPaidKobo = useMemo(
+    () => validPaymentLines.reduce((sum, l) => sum + l.amountKobo, 0),
+    [validPaymentLines]
+  );
+
+  const paymentMethod: PaymentMethod =
+    validPaymentLines[0]?.method ?? paymentLines[0]?.method ?? "cash";
+  const paymentReference = validPaymentLines[0]?.reference ?? "";
 
   const oversellIssues = useMemo(() => {
     const qtyByProduct = new Map<string, number>();
@@ -433,6 +468,7 @@ export function NewSalePage() {
     }
 
     const clientOfflineId = crypto.randomUUID();
+    const firstPayment = validPaymentLines[0];
     try {
       const { data: created, error: rpcErr } = await supabase.rpc("create_staff_receipt", {
         p_branch_id: branchId,
@@ -442,9 +478,9 @@ export function NewSalePage() {
           quantity: l.quantity,
           selected_color: l.selectedColor.trim(),
         })),
-        p_amount_paid_kobo: amountPaidKobo,
-        p_payment_method: paymentMethod,
-        p_payment_reference: paymentReference.trim(),
+        p_amount_paid_kobo: firstPayment?.amountKobo ?? 0,
+        p_payment_method: firstPayment?.method ?? "cash",
+        p_payment_reference: firstPayment?.reference.trim() ?? "",
         p_is_credit_sale: isCreditSale,
         p_allow_oversell: allowOversell,
         p_client_offline_id: clientOfflineId,
@@ -467,18 +503,56 @@ export function NewSalePage() {
         return;
       }
 
-      const { data: detail, error: detErr } = await supabase.rpc("get_receipt_detail", {
+      for (const extra of validPaymentLines.slice(1)) {
+        const { error: extraErr } = await supabase.rpc("record_part_payment", {
+          p_receipt_id: created.receipt_id,
+          p_amount_kobo: extra.amountKobo,
+          p_method: extra.method,
+          p_reference: extra.reference.trim(),
+        });
+        if (extraErr) {
+          setSubmitting(false);
+          setSubmitError(
+            `Receipt created, but additional payment failed: ${extraErr.message}`
+          );
+          return;
+        }
+      }
+
+      const { data: initialDetail, error: detErr } = await supabase.rpc("get_receipt_detail", {
         p_receipt_id: created.receipt_id,
       });
-      setSubmitting(false);
-
-      if (detErr || !detail) {
+      if (detErr || !initialDetail) {
+        setSubmitting(false);
         setSubmitError(detErr?.message ?? "Receipt created, but could not load receipt view.");
         return;
       }
 
+      let finalDetail = initialDetail as ReceiptDetail;
+      if (confirmImmediately && canConfirmPayments) {
+        const pendingRows = finalDetail.payments.filter((p) => p.status === "pending");
+        for (const pending of pendingRows) {
+          const { error: confErr } = await supabase.rpc("confirm_or_reject_payment", {
+            p_payment_id: pending.id,
+            p_action: "confirm",
+            p_rejection_reason: "",
+          });
+          if (confErr) {
+            setSubmitError(`Receipt created, but payment confirmation failed: ${confErr.message}`);
+            break;
+          }
+        }
+        const { data: refreshed } = await supabase.rpc("get_receipt_detail", {
+          p_receipt_id: created.receipt_id,
+        });
+        if (refreshed) {
+          finalDetail = refreshed as ReceiptDetail;
+        }
+      }
+
+      setSubmitting(false);
       setCreatedIsOffline(false);
-      setCreatedReceipt(detail as ReceiptDetail);
+      setCreatedReceipt(finalDetail);
       await loadStockForBranch(branchId);
     } catch (err) {
       if (isNetworkInterruptionError(err)) {
@@ -495,8 +569,7 @@ export function NewSalePage() {
     setCreatedReceipt(null);
     setCreatedIsOffline(false);
     setCart([]);
-    setAmountPaidNaira("");
-    setPaymentReference("");
+    setPaymentLines([makeSalePaymentLine("cash")]);
     setIsCreditSale(false);
     setAllowOversell(false);
     setShareFeedback(null);
@@ -564,6 +637,13 @@ export function NewSalePage() {
           paperSize={paperSize}
           isOfflineCopy={createdIsOffline}
         />
+
+        {!createdIsOffline ? (
+          <ReceiptPaymentPanel
+            receipt={createdReceipt}
+            onReceiptUpdated={(updated) => setCreatedReceipt(updated)}
+          />
+        ) : null}
 
         {shareFeedback ? (
           <p className="no-print text-center text-sm font-medium text-[#166534]">
@@ -950,49 +1030,154 @@ export function NewSalePage() {
                 </span>
               </div>
 
-              <div className="flex items-end gap-2">
-                <div className="flex-1">
-                  <Input
-                    label="Amount Paid Now (₦)"
-                    type="number"
-                    min="0"
-                    placeholder="0"
-                    value={amountPaidNaira}
-                    onChange={(e) => setAmountPaidNaira(e.target.value)}
-                  />
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-xs font-semibold text-[#181512]">
+                  Payment(s) Now (Optional — leave ₦0 to confirm on Receipt page)
+                </span>
+                <div className="flex flex-wrap gap-1.5">
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="secondary"
+                    onClick={() =>
+                      setPaymentLines([
+                        makeSalePaymentLine(
+                          paymentLines[0]?.method ?? "cash",
+                          totalKobo > 0 ? String(totalKobo / 100) : ""
+                        ),
+                      ])
+                    }
+                    disabled={totalKobo === 0}
+                  >
+                    Pay All
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={() => {
+                      const unallocated = Math.max(totalKobo - amountPaidKobo, 0);
+                      setPaymentLines((prev) => [
+                        ...prev,
+                        makeSalePaymentLine("pos", unallocated > 0 ? String(unallocated / 100) : ""),
+                      ]);
+                    }}
+                    disabled={totalKobo === 0}
+                  >
+                    <Plus className="h-3.5 w-3.5" />
+                    Split / Pay Twice
+                  </Button>
                 </div>
-                <Button
-                  variant="secondary"
-                  onClick={() => setAmountPaidNaira(String(totalKobo / 100))}
-                  disabled={totalKobo === 0}
-                >
-                  Pay Full
-                </Button>
               </div>
 
-              <div className="grid gap-3 sm:grid-cols-2">
-                <div className="flex flex-col gap-1.5">
-                  <label htmlFor="pay-method" className="text-xs font-medium text-[#181512]">
-                    Payment Method
-                  </label>
-                  <select
-                    id="pay-method"
-                    value={paymentMethod}
-                    onChange={(e) => setPaymentMethod(e.target.value as PaymentMethod)}
-                    className="min-h-12 rounded-[10px] border border-[#E5DFD7] bg-white px-3 text-sm"
+              <div className="space-y-2">
+                {paymentLines.map((line, idx) => (
+                  <div
+                    key={line.id}
+                    className="space-y-2 rounded-lg border border-[#E5DFD7] bg-[#FAF8F5] p-2.5"
                   >
-                    <option value="cash">Cash</option>
-                    <option value="transfer">Bank Transfer</option>
-                    <option value="pos">POS</option>
-                  </select>
-                </div>
-                <Input
-                  label="Payment Ref (Optional)"
-                  placeholder="e.g. ZN-8841209"
-                  value={paymentReference}
-                  onChange={(e) => setPaymentReference(e.target.value)}
-                />
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[11px] font-semibold text-[#575049]">
+                        Payment {paymentLines.length > 1 ? `#${idx + 1}` : ""}
+                      </span>
+                      {paymentLines.length > 1 ? (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setPaymentLines((prev) => prev.filter((p) => p.id !== line.id))
+                          }
+                          className="inline-flex items-center gap-1 text-[11px] font-medium text-[#991B1B] hover:underline cursor-pointer"
+                        >
+                          <Trash2 className="h-3 w-3" />
+                          Remove
+                        </button>
+                      ) : null}
+                    </div>
+                    <div className="grid gap-2 sm:grid-cols-3">
+                      <Input
+                        label="Amount (₦)"
+                        type="number"
+                        min="0"
+                        step="any"
+                        placeholder="0"
+                        value={line.amountNaira}
+                        onChange={(e) =>
+                          setPaymentLines((prev) =>
+                            prev.map((p) =>
+                              p.id === line.id ? { ...p, amountNaira: e.target.value } : p
+                            )
+                          )
+                        }
+                      />
+                      <div className="flex flex-col gap-1.5">
+                        <label
+                          htmlFor={`pay-method-${line.id}`}
+                          className="text-xs font-medium text-[#181512]"
+                        >
+                          Method
+                        </label>
+                        <select
+                          id={`pay-method-${line.id}`}
+                          value={line.method}
+                          onChange={(e) =>
+                            setPaymentLines((prev) =>
+                              prev.map((p) =>
+                                p.id === line.id
+                                  ? { ...p, method: e.target.value as PaymentMethod }
+                                  : p
+                              )
+                            )
+                          }
+                          className="min-h-12 rounded-[10px] border border-[#E5DFD7] bg-white px-3 text-sm"
+                        >
+                          <option value="cash">Cash</option>
+                          <option value="pos">POS</option>
+                          <option value="transfer">Bank Transfer</option>
+                        </select>
+                      </div>
+                      <Input
+                        label="Ref (Optional)"
+                        placeholder="e.g. ZN-8841209"
+                        value={line.reference}
+                        onChange={(e) =>
+                          setPaymentLines((prev) =>
+                            prev.map((p) =>
+                              p.id === line.id ? { ...p, reference: e.target.value } : p
+                            )
+                          )
+                        }
+                      />
+                    </div>
+                  </div>
+                ))}
               </div>
+
+              {amountPaidKobo > 0 ? (
+                <div className="flex items-center justify-between rounded-lg bg-[#F3EFEA] px-3 py-2 text-xs">
+                  <span className="text-[#575049]">
+                    Total Paying Now:{" "}
+                    <strong className="font-mono-tabular text-[#181512]">
+                      {formatNairaFromKobo(amountPaidKobo)}
+                    </strong>
+                  </span>
+                  <span className="font-mono-tabular font-semibold text-[#575049]">
+                    {amountPaidKobo >= totalKobo
+                      ? "Paid in Full"
+                      : `Balance Left: ${formatNairaFromKobo(Math.max(totalKobo - amountPaidKobo, 0))}`}
+                  </span>
+                </div>
+              ) : null}
+
+              {canConfirmPayments && online && amountPaidKobo > 0 ? (
+                <label className="flex items-center gap-2 rounded-lg bg-[#DCFCE7] p-3 text-xs font-medium text-[#166534] cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={confirmImmediately}
+                    onChange={(e) => setConfirmImmediately(e.target.checked)}
+                  />
+                  <span>Confirm payment(s) immediately on receipt creation</span>
+                </label>
+              ) : null}
 
               {isLeadership ? (
                 <label className="flex items-center gap-2 rounded-lg bg-[#DBEAFE] p-3 text-xs font-medium text-[#1E40AF] cursor-pointer">
