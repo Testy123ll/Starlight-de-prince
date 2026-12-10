@@ -161,6 +161,8 @@ export function canConfirmPayment(
   actorRole: StaffRole,
   _paymentCreatedBy: string | null
 ): boolean {
+  void _actorStaffId;
+  void _paymentCreatedBy;
   return ["accountant", "manager", "owner"].includes(actorRole);
 }
 
