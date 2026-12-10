@@ -385,6 +385,10 @@ export function NewSalePage() {
       setSubmitError("Add at least one board to the sale.");
       return;
     }
+    if (!selectedCustomerId) {
+      setSubmitError("Customer name is required on every receipt. Select or Quick Add a customer.");
+      return;
+    }
     if (amountPaidKobo > totalKobo) {
       setSubmitError("Amount paid cannot exceed receipt total.");
       return;
@@ -679,7 +683,7 @@ export function NewSalePage() {
               onChange={(e) => setSelectedCustomerId(e.target.value)}
               className="min-h-12 w-full rounded-[10px] border border-[#E5DFD7] bg-white px-3 text-[15px]"
             >
-              <option value="">Walk-in Customer (Full payment only)</option>
+              <option value="">Select customer (required on every receipt)...</option>
               {branchCustomers.map((c) => (
                 <option key={c.id} value={c.id}>
                   {c.full_name} — {c.phone}
