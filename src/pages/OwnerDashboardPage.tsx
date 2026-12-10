@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useState } from "react";
-import { Download } from "lucide-react";
+import { Download, Save } from "lucide-react";
+import { useAuth } from "@/context/AuthContext";
 import { supabase } from "@/lib/supabase";
-import { formatNairaFromKobo } from "@/lib/format";
+import { formatNairaFromKobo, nairaToKobo } from "@/lib/format";
 import { buildSalesReportCsv, downloadCsvFile, type ReportExportRow } from "@/lib/reportCsv";
-import type { Branch } from "@/types/database";
+import type { Branch, Product } from "@/types/database";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { Input } from "@/components/ui/Input";
@@ -54,12 +55,18 @@ function getLagosTodayIso(): string {
 }
 
 export function OwnerDashboardPage() {
+  const { staff } = useAuth();
+  const isOwner = staff?.role === "owner";
   const todayIso = getLagosTodayIso();
   const [branches, setBranches] = useState<Branch[]>([]);
   const [branchId, setBranchId] = useState("");
   const [startDate, setStartDate] = useState(todayIso);
   const [endDate, setEndDate] = useState(todayIso);
   const [metrics, setMetrics] = useState<DashboardMetrics | null>(null);
+  const [products, setProducts] = useState<Product[]>([]);
+  const [priceDrafts, setPriceDrafts] = useState<Record<string, string>>({});
+  const [savingPriceId, setSavingPriceId] = useState<string | null>(null);
+  const [priceMsg, setPriceMsg] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -67,13 +74,16 @@ export function OwnerDashboardPage() {
     setLoading(true);
     setError(null);
 
-    const [brRes, mRes] = await Promise.all([
+    const [brRes, mRes, prodRes] = await Promise.all([
       supabase.from("branches").select("*").eq("is_active", true).order("name"),
       supabase.rpc("get_owner_dashboard_metrics", {
         p_branch_id: branchId || null,
         p_start_date: startDate || todayIso,
         p_end_date: endDate || todayIso,
       }),
+      isOwner
+        ? supabase.from("products").select("*").eq("is_active", true).order("board_type").order("name")
+        : Promise.resolve({ data: [], error: null }),
     ]);
 
     if (brRes.error || mRes.error) {
@@ -84,8 +94,52 @@ export function OwnerDashboardPage() {
 
     setBranches((brRes.data as Branch[]) ?? []);
     setMetrics(mRes.data as DashboardMetrics);
+    if (!prodRes.error && Array.isArray(prodRes.data)) {
+      const pList = prodRes.data as Product[];
+      setProducts(pList);
+      setPriceDrafts(
+        Object.fromEntries(
+          pList.map((p) => [
+            p.id,
+            p.selling_price_kobo !== null ? String(p.selling_price_kobo / 100) : "",
+          ])
+        )
+      );
+    }
     setLoading(false);
-  }, [branchId, endDate, startDate, todayIso]);
+  }, [branchId, endDate, isOwner, startDate, todayIso]);
+
+  const handleSaveDashboardPrice = async (p: Product) => {
+    setPriceMsg(null);
+    const raw = (priceDrafts[p.id] ?? "").trim();
+    const kobo = raw === "" ? null : nairaToKobo(Number(raw));
+    setSavingPriceId(p.id);
+    const { error: rpcErr } = await supabase.rpc("upsert_product_catalog_v2", {
+      p_product_id: p.id,
+      p_sku: p.sku,
+      p_name: p.name,
+      p_board_type: p.board_type,
+      p_variant: p.variant ?? "",
+      p_thickness: p.thickness ?? "",
+      p_size: p.size ?? "",
+      p_origin: p.origin,
+      p_selling_price_kobo: kobo,
+      p_cost_price_kobo: null,
+      p_low_stock_level: p.low_stock_level ?? 0,
+      p_image_url: "",
+      p_show_on_website: Boolean(p.show_on_website && kobo !== null && kobo > 0),
+      p_details_confirmed: p.details_confirmed ?? true,
+      p_opening_stock: 0,
+      p_branch_id: null,
+    });
+    setSavingPriceId(null);
+    if (rpcErr) {
+      setError(rpcErr.message);
+      return;
+    }
+    setPriceMsg(`Updated price for ${p.name}.`);
+    await loadDashboard();
+  };
 
   useEffect(() => {
     void loadDashboard();
@@ -272,6 +326,63 @@ export function OwnerDashboardPage() {
               )}
             </Card>
           </div>
+
+          {isOwner && products.length > 0 ? (
+            <Card className="space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h2 className="text-base font-semibold text-[#181512]">
+                    Quick Price Editor (Owner Only)
+                  </h2>
+                  <p className="text-xs text-[#575049]">
+                    Update selling prices directly from the Owner Dashboard.
+                  </p>
+                </div>
+                {priceMsg ? (
+                  <StatusBadge label={priceMsg} tone="success" />
+                ) : null}
+              </div>
+
+              <div className="divide-y divide-[#E5DFD7]">
+                {products.map((p) => (
+                  <div
+                    key={p.id}
+                    className="flex flex-col justify-between gap-3 py-3 sm:flex-row sm:items-center"
+                  >
+                    <div>
+                      <div className="font-semibold text-[#181512]">{p.name}</div>
+                      <div className="text-xs text-[#575049]">
+                        {p.board_type}
+                        {p.variant ? ` • ${p.variant}` : ""}
+                        {p.thickness ? ` • ${p.thickness}` : ""}
+                        {p.colors && p.colors.length > 0 ? ` • Colors: ${p.colors.join(", ")}` : ""}
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <input
+                        type="number"
+                        min={0}
+                        placeholder="Price (₦)"
+                        value={priceDrafts[p.id] ?? ""}
+                        onChange={(e) =>
+                          setPriceDrafts((d) => ({ ...d, [p.id]: e.target.value }))
+                        }
+                        className="h-10 w-36 rounded-lg border border-[#E5DFD7] bg-white px-3 font-mono-tabular text-sm"
+                      />
+                      <Button
+                        size="sm"
+                        disabled={savingPriceId === p.id}
+                        onClick={() => void handleSaveDashboardPrice(p)}
+                      >
+                        <Save className="h-3.5 w-3.5" />
+                        {savingPriceId === p.id ? "Saving..." : "Save"}
+                      </Button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </Card>
+          ) : null}
         </>
       )}
     </div>
