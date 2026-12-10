@@ -157,14 +157,11 @@ export function canViewCostPrices(role: StaffRole): boolean {
 }
 
 export function canConfirmPayment(
-  actorStaffId: string,
+  _actorStaffId: string,
   actorRole: StaffRole,
-  paymentCreatedBy: string | null
+  _paymentCreatedBy: string | null
 ): boolean {
-  if (!["accountant", "manager", "owner"].includes(actorRole)) return false;
-  if (actorRole === "accountant") return true;
-  if (paymentCreatedBy && paymentCreatedBy === actorStaffId) return false;
-  return true;
+  return ["accountant", "manager", "owner"].includes(actorRole);
 }
 
 export function canApproveRefund(

@@ -83,8 +83,8 @@ describe("Role menu & permission isolation", () => {
     expect(canManageStaffAndBranches("sales")).toBe(false);
   });
 
-  it("allows branch Accountant payment confirmation while blocking leadership self-approval and refund self-approval", () => {
-    expect(canConfirmPayment("staff-1", "owner", "staff-1")).toBe(false);
+  it("allows receipt writers (Accountant, Manager, Owner) to confirm payments while blocking Sales", () => {
+    expect(canConfirmPayment("staff-1", "owner", "staff-1")).toBe(true);
     expect(canConfirmPayment("staff-1", "accountant", "staff-1")).toBe(true);
     expect(canConfirmPayment("staff-2", "accountant", "staff-1")).toBe(true);
     expect(canConfirmPayment("staff-2", "sales", "staff-1")).toBe(false);
