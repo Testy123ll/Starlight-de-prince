@@ -64,7 +64,7 @@ export function ProductsPage() {
     setError(null);
 
     const [prodRes, costRes, branchRes, stockRes] = await Promise.all([
-      supabase.from("products").select("*").order("board_type").order("name"),
+      supabase.from("products").select("*").eq("is_active", true).order("board_type").order("name"),
       supabase.from("product_costs").select("product_id, cost_price_kobo"),
       supabase.from("branches").select("*").eq("is_active", true).order("name"),
       supabase.rpc("get_branch_stock", { p_branch_id: null }),
