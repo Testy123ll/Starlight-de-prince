@@ -35,7 +35,14 @@ export function LoginPage() {
   return (
     <div className="flex min-h-screen flex-col bg-[#FAF8F5]">
       <header className="flex items-center justify-between border-b border-[#E5DFD7] bg-white px-4 py-3.5 lg:hidden">
-        <span className="text-sm font-bold text-[#7C3F1D]">Starlight De Prince</span>
+        <div className="flex items-center gap-2">
+          <img
+            src="/logo.jpg"
+            alt="Starlight De Prince"
+            className="h-8 w-8 rounded-full border border-[#E5DFD7] object-cover"
+          />
+          <span className="text-sm font-bold text-[#7C3F1D]">Starlight De Prince</span>
+        </div>
         <StatusBadge label="Private Portal" tone="accent" />
       </header>
 
@@ -43,9 +50,16 @@ export function LoginPage() {
         <Card className="w-full max-w-[440px] p-6 sm:p-8">
           <div className="space-y-2">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-bold tracking-wider text-[#7C3F1D] uppercase">
-                Starlight De Prince
-              </span>
+              <div className="flex items-center gap-2.5">
+                <img
+                  src="/logo.jpg"
+                  alt="Starlight De Prince"
+                  className="h-10 w-10 rounded-full border border-[#E5DFD7] object-cover"
+                />
+                <span className="text-xs font-bold tracking-wider text-[#7C3F1D] uppercase">
+                  Starlight De Prince
+                </span>
+              </div>
               <Lock className="h-4 w-4 text-[#7C3F1D]" />
             </div>
             <h1 className="text-2xl font-bold text-[#181512]">Staff Portal Sign In</h1>

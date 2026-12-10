@@ -52,20 +52,30 @@ export function ReceiptDocument({
         paperSize === "58mm" && "print-paper-58mm w-full max-w-[240px] p-3 text-[11px]"
       )}
     >
-      <div className={cn("border-b border-[#181512] pb-3", isThermal && "text-center")}>
-        <div className={cn("font-bold tracking-wide text-[#181512]", isThermal ? "text-sm" : "text-xl")}>
-          STARLIGHT DE PRINCE
+      <div className={cn("border-b border-[#181512] pb-3", isThermal ? "text-center" : "flex items-start gap-3")}>
+        <img
+          src="/logo.jpg"
+          alt="Starlight De Prince Nigeria Ltd."
+          className={cn(
+            "rounded-full border border-[#E5DFD7] object-cover",
+            isThermal ? "mx-auto mb-1.5 h-11 w-11" : "h-14 w-14 shrink-0"
+          )}
+        />
+        <div>
+          <div className={cn("font-bold tracking-wide text-[#181512]", isThermal ? "text-sm" : "text-xl")}>
+            STARLIGHT DE PRINCE NIGERIA LTD.
+          </div>
+          <div className="mt-0.5 text-xs text-[#575049]">
+            Distributor of Local &amp; Imported Plywoods, Door &amp; Building Materials
+          </div>
+          <div className="text-xs text-[#575049]">
+            {receipt.branch_name}
+            {receipt.branch_phone ? ` • ${receipt.branch_phone}` : ""}
+          </div>
+          {receipt.branch_address ? (
+            <div className="text-[11px] text-[#575049]">{receipt.branch_address}</div>
+          ) : null}
         </div>
-        <div className="mt-0.5 text-xs text-[#575049]">
-          Plywood, MDF, HDF &amp; Boards Distributor
-        </div>
-        <div className="text-xs text-[#575049]">
-          {receipt.branch_name}
-          {receipt.branch_phone ? ` • ${receipt.branch_phone}` : ""}
-        </div>
-        {receipt.branch_address ? (
-          <div className="text-[11px] text-[#575049]">{receipt.branch_address}</div>
-        ) : null}
       </div>
 
       <div className="mt-3 space-y-1 border-b border-dashed border-[#CFC6BA] pb-3 font-mono-tabular text-xs">

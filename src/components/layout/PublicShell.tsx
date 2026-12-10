@@ -25,8 +25,13 @@ export function PublicShell({ children }: { children: React.ReactNode }) {
     <div className="flex min-h-screen flex-col bg-[#FAF8F5] text-[#181512]">
       <header className="sticky top-0 z-30 border-b border-[#E5DFD7] bg-white">
         <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-3.5 sm:px-6 lg:px-10">
-          <Link to="/" className="text-base font-bold tracking-wide text-[#7C3F1D]">
-            STARLIGHT DE PRINCE
+          <Link to="/" className="flex items-center gap-2.5 text-base font-bold tracking-wide text-[#7C3F1D]">
+            <img
+              src="/logo.jpg"
+              alt="Starlight De Prince Nigeria Ltd."
+              className="h-9 w-9 rounded-full border border-[#E5DFD7] object-cover"
+            />
+            <span>STARLIGHT DE PRINCE</span>
           </Link>
 
           <nav className="hidden items-center gap-7 md:flex" aria-label="Storefront navigation">
@@ -94,11 +99,18 @@ export function PublicShell({ children }: { children: React.ReactNode }) {
 
       <footer className="border-t border-[#E5DFD7] bg-white">
         <div className="mx-auto flex max-w-7xl flex-col justify-between gap-6 px-4 py-8 sm:px-6 lg:flex-row lg:items-center lg:px-10">
-          <div className="space-y-1">
-            <div className="text-sm font-bold text-[#7C3F1D]">STARLIGHT DE PRINCE</div>
-            <p className="text-xs text-[#575049]">
-              Major distributor of local &amp; imported plywood, MDF, HDF, and boards across Nigeria.
-            </p>
+          <div className="flex items-center gap-3">
+            <img
+              src="/logo.jpg"
+              alt="Starlight De Prince Nigeria Ltd."
+              className="h-10 w-10 rounded-full border border-[#E5DFD7] object-cover"
+            />
+            <div className="space-y-1">
+              <div className="text-sm font-bold text-[#7C3F1D]">STARLIGHT DE PRINCE</div>
+              <p className="text-xs text-[#575049]">
+                Major distributor of local &amp; imported plywood, MDF, HDF, and boards across Nigeria.
+              </p>
+            </div>
           </div>
 
           <div className="flex flex-wrap items-center gap-4 text-xs font-semibold">

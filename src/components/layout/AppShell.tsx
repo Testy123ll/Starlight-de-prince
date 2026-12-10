@@ -79,8 +79,15 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       {/* Desktop Sidebar */}
       <aside className="no-print hidden w-64 shrink-0 flex-col border-r border-[#E5DFD7] bg-white lg:flex">
         <div className="border-b border-[#E5DFD7] px-5 py-5">
-          <div className="text-sm font-bold tracking-wide text-[#7C3F1D]">
-            STARLIGHT DE PRINCE
+          <div className="flex items-center gap-2.5">
+            <img
+              src="/logo.jpg"
+              alt="Starlight De Prince"
+              className="h-9 w-9 shrink-0 rounded-full border border-[#E5DFD7] object-cover"
+            />
+            <div className="text-sm font-bold tracking-wide text-[#7C3F1D]">
+              STARLIGHT DE PRINCE
+            </div>
           </div>
           <div className="mt-2 flex flex-wrap items-center gap-1.5">
             <StatusBadge
@@ -151,10 +158,17 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
       {/* Mobile Top Bar */}
       <header className="no-print sticky top-0 z-30 flex items-center justify-between border-b border-[#E5DFD7] bg-white px-4 py-3 lg:hidden">
-        <div className="min-w-0">
-          <div className="truncate text-sm font-bold text-[#7C3F1D]">Starlight De Prince</div>
-          <div className="truncate text-xs text-[#575049]">
-            {staff.full_name} • {ROLE_LABELS[staff.role]}
+        <div className="flex min-w-0 items-center gap-2.5">
+          <img
+            src="/logo.jpg"
+            alt="Starlight De Prince"
+            className="h-8 w-8 shrink-0 rounded-full border border-[#E5DFD7] object-cover"
+          />
+          <div className="min-w-0">
+            <div className="truncate text-sm font-bold text-[#7C3F1D]">Starlight De Prince</div>
+            <div className="truncate text-xs text-[#575049]">
+              {staff.full_name} • {ROLE_LABELS[staff.role]}
+            </div>
           </div>
         </div>
         <div className="flex items-center gap-2">
