@@ -93,23 +93,43 @@ export function ReceiptDocument({
         <div>Staff: {receipt.created_by_name}</div>
       </div>
 
-      <div className="mt-3 space-y-2 border-b border-dashed border-[#CFC6BA] pb-3 font-mono-tabular">
-        {receipt.items.map((item) => (
-          <div key={item.id} className="flex items-start justify-between gap-2 text-xs">
-            <div className="min-w-0 flex-1">
-              <div className="font-semibold text-[#181512]">
-                {item.product_name}
-                {item.selected_color ? ` (${item.selected_color})` : ""}
+      <div
+        className={cn(
+          "relative mt-3 overflow-hidden border-b border-dashed border-[#CFC6BA] pb-3 font-mono-tabular",
+          isThermal ? "min-h-[110px]" : "min-h-[180px]"
+        )}
+      >
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 flex items-center justify-center select-none"
+        >
+          <img
+            src="/logo.jpg"
+            alt=""
+            className={cn(
+              "rounded-full object-cover opacity-[0.09]",
+              isThermal ? "h-28 w-28" : "h-48 w-48"
+            )}
+          />
+        </div>
+        <div className="relative z-10 space-y-2">
+          {receipt.items.map((item) => (
+            <div key={item.id} className="flex items-start justify-between gap-2 text-xs">
+              <div className="min-w-0 flex-1">
+                <div className="font-semibold text-[#181512]">
+                  {item.product_name}
+                  {item.selected_color ? ` (${item.selected_color})` : ""}
+                </div>
+                <div className="text-[11px] text-[#575049]">
+                  {item.quantity} × {formatNairaFromKobo(item.unit_selling_price_kobo)} ({item.dimensions})
+                </div>
               </div>
-              <div className="text-[11px] text-[#575049]">
-                {item.quantity} × {formatNairaFromKobo(item.unit_selling_price_kobo)} ({item.dimensions})
+              <div className="shrink-0 font-semibold">
+                {formatNairaFromKobo(item.line_total_kobo)}
               </div>
             </div>
-            <div className="shrink-0 font-semibold">
-              {formatNairaFromKobo(item.line_total_kobo)}
-            </div>
-          </div>
-        ))}
+          ))}
+        </div>
       </div>
 
       <div className="mt-3 space-y-1.5 font-mono-tabular text-xs">
