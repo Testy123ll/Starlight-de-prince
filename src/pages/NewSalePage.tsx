@@ -619,7 +619,7 @@ export function NewSalePage() {
           </div>
 
           <div className="flex items-center gap-1.5 rounded-lg border border-[#E5DFD7] bg-white p-1">
-            {(["a4", "80mm", "58mm"] as PrintPaperSize[]).map((sz) => (
+            {(["80mm", "58mm"] as PrintPaperSize[]).map((sz) => (
               <button
                 key={sz}
                 type="button"

@@ -51,12 +51,6 @@
     box-shadow: none !important;
   }
 
-  .print-paper-a4 {
-    width: 210mm;
-    max-width: 100%;
-    padding: 12mm;
-  }
-
   .print-paper-80mm {
     width: 80mm;
     max-width: 80mm;

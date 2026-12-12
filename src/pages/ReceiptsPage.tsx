@@ -25,7 +25,7 @@ export function ReceiptsPage() {
 
   const [selectedDetail, setSelectedDetail] = useState<ReceiptDetail | null>(null);
   const [loadingDetail, setLoadingDetail] = useState(false);
-  const [paperSize, setPaperSize] = useState<PrintPaperSize>("a4");
+  const [paperSize, setPaperSize] = useState<PrintPaperSize>("80mm");
   const [shareMsg, setShareMsg] = useState<string | null>(null);
 
   const loadReceipts = useCallback(async () => {
@@ -89,7 +89,7 @@ export function ReceiptsPage() {
           </Button>
 
           <div className="flex items-center gap-1.5 rounded-lg border border-[#E5DFD7] bg-white p-1">
-            {(["a4", "80mm", "58mm"] as PrintPaperSize[]).map((sz) => (
+            {(["80mm", "58mm"] as PrintPaperSize[]).map((sz) => (
               <button
                 key={sz}
                 type="button"

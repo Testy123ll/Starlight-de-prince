@@ -3,7 +3,7 @@ import { formatLagosDateTime, formatNairaFromKobo } from "@/lib/format";
 import { StatusBadge, type BadgeTone } from "@/components/ui/StatusBadge";
 import { cn } from "@/lib/utils";
 
-export type PrintPaperSize = "a4" | "80mm" | "58mm";
+export type PrintPaperSize = "80mm" | "58mm";
 
 export function getReceiptStatusBadge(status: ReceiptStatus): {
   label: string;
@@ -30,7 +30,7 @@ export function getReceiptStatusBadge(status: ReceiptStatus): {
 
 export function ReceiptDocument({
   receipt,
-  paperSize = "a4",
+  paperSize = "80mm",
   isOfflineCopy = false,
 }: {
   receipt: ReceiptDetail;
@@ -47,7 +47,6 @@ export function ReceiptDocument({
     <div
       className={cn(
         "print-only-area mx-auto rounded-xl border border-[#CFC6BA] bg-white text-[#181512] shadow-sm",
-        paperSize === "a4" && "print-paper-a4 w-full max-w-[680px] p-6 sm:p-8",
         paperSize === "80mm" && "print-paper-80mm w-full max-w-[320px] p-4 text-xs",
         paperSize === "58mm" && "print-paper-58mm w-full max-w-[240px] p-3 text-[11px]"
       )}
