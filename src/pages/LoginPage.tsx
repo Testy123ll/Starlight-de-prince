@@ -107,8 +107,7 @@ export function LoginPage() {
           </form>
 
           <p className="mt-5 text-center text-xs text-[#857D74]">
-            Menus, branch access, and financial permissions are enforced by Supabase Row Level
-            Security.
+            Starlight De Prince Nigeria Ltd.
           </p>
         </Card>
       </main>

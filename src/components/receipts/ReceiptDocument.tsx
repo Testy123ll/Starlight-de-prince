@@ -186,6 +186,9 @@ export function ReceiptDocument({
       ) : null}
 
       <div className="mt-3 border-t border-[#E5DFD7] pt-2 text-center font-mono-tabular text-[10px] text-[#575049]">
+        <div className="mb-1 text-[11px] font-bold uppercase text-[#181512]">
+          Goods sold cannot be returned.
+        </div>
         {isOfflineCopy
           ? "Offline temporary receipt • Starlight De Prince"
           : "System-generated receipt • Starlight De Prince"}

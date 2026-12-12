@@ -22,13 +22,6 @@ import { RefundsPage } from "@/pages/RefundsPage";
 import { OwnerDashboardPage } from "@/pages/OwnerDashboardPage";
 import { AuditLogPage } from "@/pages/AuditLogPage";
 import { AdminPage } from "@/pages/AdminPage";
-import { ShopHomePage } from "@/pages/public/ShopHomePage";
-import { CataloguePage } from "@/pages/public/CataloguePage";
-import { ProductDetailPage } from "@/pages/public/ProductDetailPage";
-import { AboutPage } from "@/pages/public/AboutPage";
-import { ContactPage } from "@/pages/public/ContactPage";
-import { CartCheckoutPage } from "@/pages/public/CartCheckoutPage";
-import { OrderTrackingPage } from "@/pages/public/OrderTrackingPage";
 
 function RoleRoute({ path, children }: { path: string; children: React.ReactNode }) {
   const { staff } = useAuth();
@@ -201,15 +194,15 @@ export function App() {
       <AuthProvider>
         <CartProvider>
           <Routes>
-            {/* Public Storefront Routes */}
-            <Route path="/" element={<ShopHomePage />} />
-            <Route path="/catalogue" element={<CataloguePage />} />
-            <Route path="/catalogue/:id" element={<ProductDetailPage />} />
-            <Route path="/about" element={<AboutPage />} />
-            <Route path="/contact" element={<ContactPage />} />
-            <Route path="/cart" element={<CartCheckoutPage mode="cart" />} />
-            <Route path="/checkout" element={<CartCheckoutPage mode="checkout" />} />
-            <Route path="/track" element={<OrderTrackingPage />} />
+            {/* Store & Receipt App Only — redirect public website paths to Staff Login */}
+            <Route path="/" element={<Navigate to="/login" replace />} />
+            <Route path="/catalogue" element={<Navigate to="/login" replace />} />
+            <Route path="/catalogue/:id" element={<Navigate to="/login" replace />} />
+            <Route path="/about" element={<Navigate to="/login" replace />} />
+            <Route path="/contact" element={<Navigate to="/login" replace />} />
+            <Route path="/cart" element={<Navigate to="/login" replace />} />
+            <Route path="/checkout" element={<Navigate to="/login" replace />} />
+            <Route path="/track" element={<Navigate to="/login" replace />} />
 
             {/* Staff Login & Protected Portal */}
             <Route path="/login" element={<LoginRoute />} />
