@@ -45,6 +45,44 @@ interface DashboardMetrics {
   report_rows: ReportExportRow[];
 }
 
+interface SalesBreakdownReport {
+  start_date: string;
+  end_date: string;
+  daily_summary: Array<{
+    sale_date: string;
+    receipts_count: number;
+    boards_sold: number;
+    revenue_kobo: number;
+    cost_kobo: number;
+    profit_kobo: number;
+  }>;
+  staff_sales: Array<{
+    staff_id: string;
+    staff_name: string;
+    staff_role: string;
+    receipts_count: number;
+    boards_sold: number;
+    revenue_kobo: number;
+    profit_kobo: number;
+  }>;
+  board_type_summary: Array<{
+    board_type: string;
+    boards_sold: number;
+    revenue_kobo: number;
+    cost_kobo: number;
+    profit_kobo: number;
+  }>;
+  staff_daily_goods: Array<{
+    sale_date: string;
+    staff_name: string;
+    board_type: string;
+    product_name: string;
+    boards_sold: number;
+    revenue_kobo: number;
+    profit_kobo: number;
+  }>;
+}
+
 function getLagosTodayIso(): string {
   return new Intl.DateTimeFormat("en-CA", {
     timeZone: "Africa/Lagos",
@@ -52,6 +90,16 @@ function getLagosTodayIso(): string {
     month: "2-digit",
     day: "2-digit",
   }).format(new Date());
+}
+
+function getLagosMonthStartIso(todayIso: string): string {
+  return `${todayIso.slice(0, 7)}-01`;
+}
+
+function getIsoDaysAgo(todayIso: string, days: number): string {
+  const dt = new Date(`${todayIso}T00:00:00Z`);
+  dt.setUTCDate(dt.getUTCDate() - days);
+  return dt.toISOString().slice(0, 10);
 }
 
 export function OwnerDashboardPage() {
@@ -63,6 +111,7 @@ export function OwnerDashboardPage() {
   const [startDate, setStartDate] = useState(todayIso);
   const [endDate, setEndDate] = useState(todayIso);
   const [metrics, setMetrics] = useState<DashboardMetrics | null>(null);
+  const [breakdown, setBreakdown] = useState<SalesBreakdownReport | null>(null);
   const [products, setProducts] = useState<Product[]>([]);
   const [priceDrafts, setPriceDrafts] = useState<Record<string, string>>({});
   const [savingPriceId, setSavingPriceId] = useState<string | null>(null);
@@ -74,7 +123,7 @@ export function OwnerDashboardPage() {
     setLoading(true);
     setError(null);
 
-    const [brRes, mRes, prodRes] = await Promise.all([
+    const [brRes, mRes, prodRes, bdRes] = await Promise.all([
       supabase.from("branches").select("*").eq("is_active", true).order("name"),
       supabase.rpc("get_owner_dashboard_metrics", {
         p_branch_id: branchId || null,
@@ -84,6 +133,11 @@ export function OwnerDashboardPage() {
       isOwner
         ? supabase.from("products").select("*").eq("is_active", true).order("board_type").order("name")
         : Promise.resolve({ data: [], error: null }),
+      supabase.rpc("get_sales_breakdown_report", {
+        p_branch_id: branchId || null,
+        p_start_date: startDate || todayIso,
+        p_end_date: endDate || todayIso,
+      }),
     ]);
 
     if (brRes.error || mRes.error) {
@@ -94,6 +148,11 @@ export function OwnerDashboardPage() {
 
     setBranches((brRes.data as Branch[]) ?? []);
     setMetrics(mRes.data as DashboardMetrics);
+    if (!bdRes.error && bdRes.data) {
+      setBreakdown(bdRes.data as SalesBreakdownReport);
+    } else {
+      setBreakdown(null);
+    }
     if (!prodRes.error && Array.isArray(prodRes.data)) {
       const pList = prodRes.data as Product[];
       setProducts(pList);
@@ -151,6 +210,28 @@ export function OwnerDashboardPage() {
     downloadCsvFile(`starlight-de-prince-report-${startDate}-to-${endDate}.csv`, csv);
   };
 
+  const handleExportBreakdownCsv = () => {
+    if (!breakdown) return;
+    const lines = [
+      "Date,Staff,Board Type,Product,Boards Sold,Revenue (NGN),Profit (NGN)",
+      ...breakdown.staff_daily_goods.map((r) =>
+        [
+          r.sale_date,
+          `"${r.staff_name.replace(/"/g, '""')}"`,
+          `"${r.board_type.replace(/"/g, '""')}"`,
+          `"${r.product_name.replace(/"/g, '""')}"`,
+          r.boards_sold,
+          (r.revenue_kobo / 100).toFixed(2),
+          (r.profit_kobo / 100).toFixed(2),
+        ].join(",")
+      ),
+    ];
+    downloadCsvFile(
+      `starlight-daily-staff-profit-${startDate}-to-${endDate}.csv`,
+      lines.join("\n")
+    );
+  };
+
   return (
     <div className="space-y-6">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -170,38 +251,83 @@ export function OwnerDashboardPage() {
         </Button>
       </div>
 
-      {/* Filters */}
-      <Card className="grid gap-3 sm:grid-cols-3">
-        <div className="flex flex-col gap-1.5">
-          <label htmlFor="dash-branch" className="text-xs font-medium text-[#181512]">
-            Branch Filter
-          </label>
-          <select
-            id="dash-branch"
-            value={branchId}
-            onChange={(e) => setBranchId(e.target.value)}
-            className="min-h-12 rounded-[10px] border border-[#E5DFD7] bg-white px-3 text-sm"
+      {/* Filters & Quick Presets */}
+      <Card className="space-y-3">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="text-xs font-semibold text-[#575049]">Quick view:</span>
+          <Button
+            size="sm"
+            variant={startDate === todayIso && endDate === todayIso ? "primary" : "secondary"}
+            onClick={() => {
+              setStartDate(todayIso);
+              setEndDate(todayIso);
+            }}
           >
-            <option value="">All Branches</option>
-            {branches.map((b) => (
-              <option key={b.id} value={b.id}>
-                {b.name}
-              </option>
-            ))}
-          </select>
+            Today (Daily)
+          </Button>
+          <Button
+            size="sm"
+            variant={
+              startDate === getLagosMonthStartIso(todayIso) && endDate === todayIso
+                ? "primary"
+                : "secondary"
+            }
+            onClick={() => {
+              setStartDate(getLagosMonthStartIso(todayIso));
+              setEndDate(todayIso);
+            }}
+          >
+            This Month (Monthly)
+          </Button>
+          <Button
+            size="sm"
+            variant="secondary"
+            onClick={() => {
+              setStartDate(getIsoDaysAgo(todayIso, 29));
+              setEndDate(todayIso);
+            }}
+          >
+            Last 30 Days
+          </Button>
+          {breakdown && breakdown.staff_daily_goods.length > 0 ? (
+            <Button size="sm" variant="secondary" onClick={handleExportBreakdownCsv}>
+              <Download className="h-3.5 w-3.5" />
+              Export Daily &amp; Staff CSV
+            </Button>
+          ) : null}
         </div>
-        <Input
-          label="From Date (WAT)"
-          type="date"
-          value={startDate}
-          onChange={(e) => setStartDate(e.target.value)}
-        />
-        <Input
-          label="To Date (WAT)"
-          type="date"
-          value={endDate}
-          onChange={(e) => setEndDate(e.target.value)}
-        />
+        <div className="grid gap-3 sm:grid-cols-3">
+          <div className="flex flex-col gap-1.5">
+            <label htmlFor="dash-branch" className="text-xs font-medium text-[#181512]">
+              Branch Filter
+            </label>
+            <select
+              id="dash-branch"
+              value={branchId}
+              onChange={(e) => setBranchId(e.target.value)}
+              className="min-h-12 rounded-[10px] border border-[#E5DFD7] bg-white px-3 text-sm"
+            >
+              <option value="">All Branches</option>
+              {branches.map((b) => (
+                <option key={b.id} value={b.id}>
+                  {b.name}
+                </option>
+              ))}
+            </select>
+          </div>
+          <Input
+            label="From Date (WAT)"
+            type="date"
+            value={startDate}
+            onChange={(e) => setStartDate(e.target.value)}
+          />
+          <Input
+            label="To Date (WAT)"
+            type="date"
+            value={endDate}
+            onChange={(e) => setEndDate(e.target.value)}
+          />
+        </div>
       </Card>
 
       {loading ? (
@@ -326,6 +452,191 @@ export function OwnerDashboardPage() {
               )}
             </Card>
           </div>
+
+          {/* Daily & Monthly Profit, Staff Sales & Board Types */}
+          {breakdown ? (
+            <div className="space-y-5">
+              <div className="grid gap-5 lg:grid-cols-2">
+                {/* Goods Sold by Each Staff Member */}
+                <Card className="space-y-3">
+                  <h2 className="text-base font-semibold text-[#181512]">
+                    Goods Sold by Each Person (Staff)
+                  </h2>
+                  {breakdown.staff_sales.length === 0 ? (
+                    <p className="text-sm text-[#575049]">No sales recorded in this period.</p>
+                  ) : (
+                    <div className="overflow-x-auto">
+                      <table className="w-full border-collapse text-xs">
+                        <thead>
+                          <tr className="border-b border-[#E5DFD7] text-left text-[#575049]">
+                            <th className="py-1.5 pr-2">Staff</th>
+                            <th className="py-1.5 pr-2">Receipts</th>
+                            <th className="py-1.5 pr-2">Boards</th>
+                            <th className="py-1.5 pr-2 text-right">Sales</th>
+                            <th className="py-1.5 text-right">Profit</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {breakdown.staff_sales.map((s) => (
+                            <tr key={s.staff_id} className="border-b border-[#F3EFEA]">
+                              <td className="py-2 pr-2 font-semibold text-[#181512]">
+                                {s.staff_name}
+                              </td>
+                              <td className="py-2 pr-2 font-mono-tabular">{s.receipts_count}</td>
+                              <td className="py-2 pr-2 font-mono-tabular font-semibold">
+                                {s.boards_sold}
+                              </td>
+                              <td className="py-2 pr-2 text-right font-mono-tabular font-semibold">
+                                {formatNairaFromKobo(s.revenue_kobo)}
+                              </td>
+                              <td className="py-2 text-right font-mono-tabular font-semibold text-[#166534]">
+                                {formatNairaFromKobo(s.profit_kobo)}
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
+                </Card>
+
+                {/* Boards Sold by Type (MDF, HDF, Plywood, etc.) */}
+                <Card className="space-y-3">
+                  <h2 className="text-base font-semibold text-[#181512]">
+                    Boards Sold by Type (MDF, HDF, Plywood…)
+                  </h2>
+                  {breakdown.board_type_summary.length === 0 ? (
+                    <p className="text-sm text-[#575049]">No boards sold in this period.</p>
+                  ) : (
+                    <div className="overflow-x-auto">
+                      <table className="w-full border-collapse text-xs">
+                        <thead>
+                          <tr className="border-b border-[#E5DFD7] text-left text-[#575049]">
+                            <th className="py-1.5 pr-2">Board Type</th>
+                            <th className="py-1.5 pr-2">Boards Sold</th>
+                            <th className="py-1.5 pr-2 text-right">Sales</th>
+                            <th className="py-1.5 text-right">Profit</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {breakdown.board_type_summary.map((bt) => (
+                            <tr key={bt.board_type} className="border-b border-[#F3EFEA]">
+                              <td className="py-2 pr-2 font-semibold text-[#181512]">
+                                {bt.board_type}
+                              </td>
+                              <td className="py-2 pr-2 font-mono-tabular font-semibold">
+                                {bt.boards_sold}
+                              </td>
+                              <td className="py-2 pr-2 text-right font-mono-tabular font-semibold">
+                                {formatNairaFromKobo(bt.revenue_kobo)}
+                              </td>
+                              <td className="py-2 text-right font-mono-tabular font-semibold text-[#166534]">
+                                {formatNairaFromKobo(bt.profit_kobo)}
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
+                </Card>
+              </div>
+
+              {/* Daily Profit & Boards Sold */}
+              <Card className="space-y-3">
+                <h2 className="text-base font-semibold text-[#181512]">
+                  Daily Profit &amp; Boards Sold
+                </h2>
+                {breakdown.daily_summary.length === 0 ? (
+                  <p className="text-sm text-[#575049]">No daily sales recorded in this range.</p>
+                ) : (
+                  <div className="overflow-x-auto">
+                    <table className="w-full border-collapse text-xs">
+                      <thead>
+                        <tr className="border-b border-[#E5DFD7] text-left text-[#575049]">
+                          <th className="py-1.5 pr-2">Date</th>
+                          <th className="py-1.5 pr-2">Receipts</th>
+                          <th className="py-1.5 pr-2">Boards Sold</th>
+                          <th className="py-1.5 pr-2 text-right">Revenue</th>
+                          <th className="py-1.5 pr-2 text-right">Cost</th>
+                          <th className="py-1.5 text-right">Profit</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {breakdown.daily_summary.map((d) => (
+                          <tr key={d.sale_date} className="border-b border-[#F3EFEA]">
+                            <td className="py-2 pr-2 font-mono-tabular font-semibold text-[#181512]">
+                              {d.sale_date}
+                            </td>
+                            <td className="py-2 pr-2 font-mono-tabular">{d.receipts_count}</td>
+                            <td className="py-2 pr-2 font-mono-tabular font-semibold">
+                              {d.boards_sold}
+                            </td>
+                            <td className="py-2 pr-2 text-right font-mono-tabular">
+                              {formatNairaFromKobo(d.revenue_kobo)}
+                            </td>
+                            <td className="py-2 pr-2 text-right font-mono-tabular text-[#575049]">
+                              {formatNairaFromKobo(d.cost_kobo)}
+                            </td>
+                            <td className="py-2 text-right font-mono-tabular font-bold text-[#166534]">
+                              {formatNairaFromKobo(d.profit_kobo)}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </Card>
+
+              {/* Daily Goods Sold Per Person & Product */}
+              <Card className="space-y-3">
+                <h2 className="text-base font-semibold text-[#181512]">
+                  Daily Goods Sold (By Person &amp; Product)
+                </h2>
+                {breakdown.staff_daily_goods.length === 0 ? (
+                  <p className="text-sm text-[#575049]">No goods sold in this range.</p>
+                ) : (
+                  <div className="overflow-x-auto">
+                    <table className="w-full border-collapse text-xs">
+                      <thead>
+                        <tr className="border-b border-[#E5DFD7] text-left text-[#575049]">
+                          <th className="py-1.5 pr-2">Date</th>
+                          <th className="py-1.5 pr-2">Staff</th>
+                          <th className="py-1.5 pr-2">Board Type</th>
+                          <th className="py-1.5 pr-2">Product</th>
+                          <th className="py-1.5 pr-2">Boards</th>
+                          <th className="py-1.5 pr-2 text-right">Sales</th>
+                          <th className="py-1.5 text-right">Profit</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {breakdown.staff_daily_goods.map((row, idx) => (
+                          <tr key={`${row.sale_date}-${row.staff_name}-${row.product_name}-${idx}`} className="border-b border-[#F3EFEA]">
+                            <td className="py-2 pr-2 font-mono-tabular">{row.sale_date}</td>
+                            <td className="py-2 pr-2 font-semibold text-[#181512]">
+                              {row.staff_name}
+                            </td>
+                            <td className="py-2 pr-2">{row.board_type}</td>
+                            <td className="py-2 pr-2">{row.product_name}</td>
+                            <td className="py-2 pr-2 font-mono-tabular font-semibold">
+                              {row.boards_sold}
+                            </td>
+                            <td className="py-2 pr-2 text-right font-mono-tabular">
+                              {formatNairaFromKobo(row.revenue_kobo)}
+                            </td>
+                            <td className="py-2 text-right font-mono-tabular font-semibold text-[#166534]">
+                              {formatNairaFromKobo(row.profit_kobo)}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </Card>
+            </div>
+          ) : null}
 
           {isOwner && products.length > 0 ? (
             <Card className="space-y-4">
