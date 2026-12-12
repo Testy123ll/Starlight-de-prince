@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { ArrowRight, Building2, ShieldCheck } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import { supabase } from "@/lib/supabase";
 import { formatNairaFromKobo } from "@/lib/format";
@@ -100,62 +100,30 @@ export function RoleHomePage() {
         {menu.map((item) => (
           <Link key={item.id} to={item.path} className="group block">
             <Card className="flex h-full items-center justify-between gap-3 transition-colors group-hover:border-[#7C3F1D]">
-              <div>
-                <div className="text-base font-semibold text-[#181512]">{item.label}</div>
-                <div className="mt-1 text-xs text-[#575049]">
-                  {item.stageReady ? "Active in Stage 1" : "Scheduled for next stage"}
-                </div>
-              </div>
-              <div className="flex items-center gap-2">
-                <StatusBadge
-                  label={item.stageReady ? "Live" : "Next"}
-                  tone={item.stageReady ? "success" : "neutral"}
-                />
-                <ArrowRight className="h-4 w-4 text-[#7C3F1D]" />
-              </div>
+              <div className="text-base font-semibold text-[#181512]">{item.label}</div>
+              <ArrowRight className="h-4 w-4 text-[#7C3F1D]" />
             </Card>
           </Link>
         ))}
       </div>
 
-      {/* Security & Branch Context Banner */}
-      <Card className="flex flex-col gap-3 bg-[#F7EDE6]/50 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex items-start gap-3">
-          <ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 text-[#7C3F1D]" />
-          <div className="text-sm text-[#181512]">
-            <span className="font-semibold">Role &amp; RLS Isolation Active:</span>{" "}
-            {showCosts
-              ? "As Owner/Manager, cost prices and cross-branch records are unlocked."
-              : "Cost prices, audit logs, other staff accounts, and other branches are hidden by PostgreSQL Row Level Security."}
-          </div>
-        </div>
-        {branch ? (
-          <div className="flex items-center gap-2 text-xs font-medium text-[#575049]">
-            <Building2 className="h-4 w-4 text-[#7C3F1D]" />
-            <span>{branch.code}</span>
-          </div>
-        ) : null}
-      </Card>
-
-      {/* Sample Boards Preview (proves cost price isolation per role) */}
+      {/* Products Preview */}
       <div className="space-y-3">
         <div className="flex items-center justify-between">
-          <h2 className="text-lg font-semibold text-[#181512]">
-            Sample Product Catalogue (Stage 1 Seed)
-          </h2>
-          <span className="text-xs text-[#575049]">
-            {showCosts ? "Selling + Cost visible" : "Selling price only"}
-          </span>
+          <h2 className="text-lg font-semibold text-[#181512]">Products &amp; Prices</h2>
+          <Link to="/products" className="text-xs font-semibold text-[#7C3F1D] hover:underline">
+            View all products →
+          </Link>
         </div>
 
         {loading ? (
-          <LoadingState message="Loading sample board catalogue..." />
+          <LoadingState message="Loading products..." />
         ) : error ? (
           <ErrorState message={error} />
         ) : products.length === 0 ? (
           <EmptyState
-            title="No sample boards seeded"
-            description="Run the seed migration to populate sample plywood, MDF, and HDF products."
+            title="No products yet"
+            description="Add products in Inventory to start selling."
           />
         ) : (
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -190,7 +158,7 @@ export function RoleHomePage() {
                   </div>
                   {showCosts && p.cost_price_kobo != null ? (
                     <div className="text-right">
-                      <div className="text-[11px] text-[#575049]">Cost (Protected)</div>
+                      <div className="text-[11px] text-[#575049]">Cost Price</div>
                       <div className="font-mono-tabular text-sm font-semibold text-[#166534]">
                         {formatNairaFromKobo(p.cost_price_kobo)}
                       </div>
