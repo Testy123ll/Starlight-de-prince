@@ -203,10 +203,10 @@ export function StockLedgerPage() {
             />
 
             <Input
-              label="Reason / Waybill No."
+              label="Reason"
               value={reason}
               onChange={(e) => setReason(e.target.value)}
-              placeholder="e.g. Waybill #WB-402 or Rain damage"
+              placeholder="e.g. Supplier delivery or Rain damage"
               required
             />
 

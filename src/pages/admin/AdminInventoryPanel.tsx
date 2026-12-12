@@ -412,8 +412,8 @@ export function AdminInventoryPanel() {
                 required
               />
               <Input
-                label="Waybill / Invoice Ref"
-                placeholder="e.g. WB-2026-014"
+                label="Invoice Ref (optional)"
+                placeholder="e.g. INV-2026-014"
                 value={recRef}
                 onChange={(e) => setRecRef(e.target.value)}
               />
