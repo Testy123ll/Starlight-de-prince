@@ -69,15 +69,8 @@ export function ProductDetailPage() {
         ) : error || !product ? (
           <ErrorState message={error ?? "Product not found"} />
         ) : (
-          <div className="grid gap-6 lg:grid-cols-12">
-            <div className="flex min-h-[280px] flex-col items-center justify-center rounded-2xl border border-dashed border-[#CFC6BA] bg-[#F3EFEA] p-6 text-center lg:col-span-6">
-              <span className="text-xs font-semibold tracking-wider text-[#857D74] uppercase">
-                Sample Product Photo Placeholder
-              </span>
-              <p className="mt-2 text-sm text-[#575049]">{product.name}</p>
-            </div>
-
-            <Card className="space-y-4 p-6 lg:col-span-6">
+          <div className="mx-auto max-w-2xl">
+            <Card className="space-y-4 p-6">
               <div className="flex flex-wrap items-center gap-2">
                 <StatusBadge
                   label={`${product.origin === "imported" ? "Imported" : "Local"} • Grade ${product.grade}`}

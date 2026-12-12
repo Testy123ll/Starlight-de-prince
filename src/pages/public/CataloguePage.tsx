@@ -162,15 +162,10 @@ export function CataloguePage() {
                 <div className="space-y-2.5">
                   <Link
                     to={`/catalogue/${p.id}`}
-                    className="flex h-36 w-full flex-col items-center justify-center rounded-lg bg-[#F3EFEA] px-3 text-center"
+                    className="inline-block text-xs font-semibold text-[#7C3F1D] hover:underline"
                   >
-                    <span className="text-[11px] font-semibold text-[#857D74] uppercase">
-                      Sample Photo Placeholder
-                    </span>
-                    <span className="mt-1 text-xs text-[#575049]">
-                      {p.board_type}
-                      {getThicknessLabel(p) ? ` • ${getThicknessLabel(p)}` : ""}
-                    </span>
+                    {p.board_type}
+                    {getThicknessLabel(p) ? ` • ${getThicknessLabel(p)}` : ""}
                   </Link>
                   <div className="flex flex-wrap items-center gap-2">
                     <StatusBadge

@@ -84,14 +84,6 @@ export function ShopHomePage() {
             </div>
           </div>
 
-          <div className="flex min-h-[240px] flex-col items-center justify-center rounded-xl border border-dashed border-[#CFC6BA] bg-[#F3EFEA] p-6 text-center lg:col-span-5">
-            <span className="text-xs font-semibold tracking-wider text-[#857D74] uppercase">
-              Company Photo Placeholder
-            </span>
-            <p className="mt-2 text-sm font-medium text-[#575049]">
-              Starlight De Prince Warehouse &amp; Stacked Board Yard (Sample Placeholder)
-            </p>
-          </div>
         </section>
 
         {/* Value Highlights */}
@@ -145,17 +137,12 @@ export function ShopHomePage() {
                   <div className="space-y-2.5">
                     <Link
                       to={`/catalogue/${p.id}`}
-                      className="flex h-36 w-full flex-col items-center justify-center rounded-lg bg-[#F3EFEA] px-3 text-center"
+                      className="inline-block text-xs font-semibold text-[#7C3F1D] hover:underline"
                     >
-                      <span className="text-[11px] font-semibold text-[#857D74] uppercase">
-                        Sample Photo Placeholder
-                      </span>
-                      <span className="mt-1 text-xs text-[#575049]">
-                        {p.board_type}
-                        {(p.thickness || (p.thickness_mm ? `${p.thickness_mm}mm` : ""))
-                          ? ` • ${p.thickness || `${p.thickness_mm}mm`}`
-                          : ""}
-                      </span>
+                      {p.board_type}
+                      {(p.thickness || (p.thickness_mm ? `${p.thickness_mm}mm` : ""))
+                        ? ` • ${p.thickness || `${p.thickness_mm}mm`}`
+                        : ""}
                     </Link>
 
                     <div className="flex flex-wrap items-center gap-2">

@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from "react";
-import { Download, Eye, EyeOff, FileSpreadsheet, ImagePlus, PackagePlus, Pencil } from "lucide-react";
+import { Download, Eye, EyeOff, FileSpreadsheet, PackagePlus, Pencil } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import { supabase } from "@/lib/supabase";
 import { formatNairaFromKobo, nairaToKobo } from "@/lib/format";
@@ -17,11 +17,7 @@ import { EmptyState, ErrorState, LoadingState } from "@/components/ui/StateViews
 
 interface ProductRow extends Product {
   cost_price_kobo: number | null;
-  signedImageUrl?: string;
 }
-
-const ALLOWED_IMAGE_TYPES = new Set(["image/jpeg", "image/png", "image/webp"]);
-const MAX_IMAGE_BYTES = 2 * 1024 * 1024;
 
 export function ProductsPage() {
   const { staff } = useAuth();
@@ -48,7 +44,6 @@ export function ProductsPage() {
   const [colorsInput, setColorsInput] = useState("");
   const [publishOnWebsite, setPublishOnWebsite] = useState(false);
   const [targetBranchId, setTargetBranchId] = useState("");
-  const [imageFile, setImageFile] = useState<File | null>(null);
   const [saving, setSaving] = useState(false);
   const [formMsg, setFormMsg] = useState<{ type: "ok" | "err"; text: string } | null>(null);
 
@@ -95,22 +90,10 @@ export function ProductsPage() {
     setCsvBranchId((prev) => prev || branchRows[0]?.id || "");
 
     const rawProducts = (prodRes.data as Product[]) ?? [];
-    const withUrls: ProductRow[] = await Promise.all(
-      rawProducts.map(async (p) => {
-        let signedImageUrl = "";
-        if (p.image_url) {
-          const { data: signed } = await supabase.storage
-            .from("product-images")
-            .createSignedUrl(p.image_url, 3600);
-          signedImageUrl = signed?.signedUrl ?? "";
-        }
-        return {
-          ...p,
-          cost_price_kobo: costMap.has(p.id) ? costMap.get(p.id)! : null,
-          signedImageUrl,
-        };
-      })
-    );
+    const withUrls: ProductRow[] = rawProducts.map((p) => ({
+      ...p,
+      cost_price_kobo: costMap.has(p.id) ? costMap.get(p.id)! : null,
+    }));
 
     setProducts(withUrls);
     setLoading(false);
@@ -135,7 +118,6 @@ export function ProductsPage() {
     setOpeningStock("");
     setColorsInput("");
     setPublishOnWebsite(false);
-    setImageFile(null);
   };
 
   const handleEdit = (p: ProductRow) => {
@@ -153,29 +135,8 @@ export function ProductsPage() {
     setOpeningStock("");
     setColorsInput((p.colors ?? []).join(", "));
     setPublishOnWebsite(Boolean(p.show_on_website));
-    setImageFile(null);
     setFormMsg(null);
     window.scrollTo({ top: 0, behavior: "smooth" });
-  };
-
-  const handleImagePick = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0] ?? null;
-    if (!file) {
-      setImageFile(null);
-      return;
-    }
-    if (!ALLOWED_IMAGE_TYPES.has(file.type)) {
-      setFormMsg({ type: "err", text: "Image must be JPEG, PNG, or WebP." });
-      e.target.value = "";
-      return;
-    }
-    if (file.size > MAX_IMAGE_BYTES) {
-      setFormMsg({ type: "err", text: "Image must be 2 MB or smaller." });
-      e.target.value = "";
-      return;
-    }
-    setFormMsg(null);
-    setImageFile(file);
   };
 
   const handleSaveProduct = async (e: React.FormEvent) => {
@@ -183,19 +144,8 @@ export function ProductsPage() {
     if (!staff) return;
     setFormMsg(null);
 
-    let uploadedPath = "";
     setSaving(true);
     try {
-      if (imageFile) {
-        const ext = imageFile.name.split(".").pop()?.toLowerCase() || "jpg";
-        const path = `${(sku.trim() || boardType.trim()).toUpperCase()}-${Date.now()}.${ext}`;
-        const { error: upErr } = await supabase.storage
-          .from("product-images")
-          .upload(path, imageFile, { contentType: imageFile.type, upsert: true });
-        if (upErr) throw new Error(upErr.message);
-        uploadedPath = path;
-      }
-
       const sellingKobo = sellingNaira.trim() === "" ? null : nairaToKobo(Number(sellingNaira));
       const costKobo = costNaira.trim() === "" ? null : nairaToKobo(Number(costNaira));
       const openQty = openingStock.trim() === "" ? 0 : Number(openingStock);
@@ -212,7 +162,7 @@ export function ProductsPage() {
         p_selling_price_kobo: sellingKobo,
         p_cost_price_kobo: costKobo,
         p_low_stock_level: Number(lowStockLevel || "0"),
-        p_image_url: uploadedPath,
+        p_image_url: "",
         p_show_on_website: Boolean(publishOnWebsite && sellingKobo !== null && sellingKobo > 0),
         p_details_confirmed: thickness.trim().length > 0,
         p_opening_stock: editingId ? 0 : openQty,
@@ -477,20 +427,6 @@ export function ProductsPage() {
             </div>
           </div>
 
-          <div className="flex flex-col gap-1.5">
-            <label htmlFor="prod-img" className="text-xs font-medium text-[#181512]">
-              Product Image (JPEG/PNG/WebP, max 2MB)
-            </label>
-            <label
-              htmlFor="prod-img"
-              className="flex min-h-12 cursor-pointer items-center gap-2 rounded-[10px] border border-dashed border-[#CFC6BA] bg-[#FAF8F5] px-3 text-sm text-[#575049]"
-            >
-              <ImagePlus className="h-4 w-4 text-[#7C3F1D]" />
-              <span className="truncate">{imageFile ? imageFile.name : "Choose image file..."}</span>
-              <input id="prod-img" type="file" accept="image/jpeg,image/png,image/webp" className="hidden" onChange={handleImagePick} />
-            </label>
-          </div>
-
           <label className="flex items-center gap-2 text-xs font-medium text-[#181512] sm:col-span-3">
             <input
               type="checkbox"
@@ -611,23 +547,6 @@ export function ProductsPage() {
               return (
                 <Card key={p.id} className="flex flex-col justify-between gap-3">
                   <div className="space-y-2.5">
-                    {p.signedImageUrl ? (
-                      <img
-                        src={p.signedImageUrl}
-                        alt={p.name}
-                        className="h-36 w-full rounded-lg object-cover border border-[#E5DFD7]"
-                      />
-                    ) : (
-                      <div className="flex h-36 w-full flex-col items-center justify-center rounded-lg bg-[#F3EFEA] text-center px-3">
-                        <span className="text-[11px] font-medium text-[#857D74]">NO PRODUCT PHOTO</span>
-                        <span className="mt-1 text-xs text-[#575049]">
-                          {p.board_type}
-                          {p.variant ? ` • ${p.variant}` : ""}
-                          {p.thickness ? ` • ${p.thickness}` : ""}
-                        </span>
-                      </div>
-                    )}
-
                     <div className="flex flex-wrap items-center gap-1.5">
                       <span className="font-mono-tabular text-xs font-semibold text-[#7C3F1D]">{p.sku}</span>
                       {needsPriceAndStock ? (
