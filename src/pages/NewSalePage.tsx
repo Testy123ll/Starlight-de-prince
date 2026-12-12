@@ -814,7 +814,6 @@ export function NewSalePage() {
                   placeholder="Phone (optional)"
                   value={quickPhone}
                   onChange={(e) => setQuickPhone(e.target.value)}
-                  required
                 />
                 <div className="sm:col-span-2">
                   <Button type="submit" size="sm" disabled={savingCustomer}>
