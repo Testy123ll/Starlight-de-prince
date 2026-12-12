@@ -113,7 +113,10 @@ export function OwnerDashboardPage() {
   const [metrics, setMetrics] = useState<DashboardMetrics | null>(null);
   const [breakdown, setBreakdown] = useState<SalesBreakdownReport | null>(null);
   const [products, setProducts] = useState<Product[]>([]);
+  const [stockByProduct, setStockByProduct] = useState<Record<string, number>>({});
   const [priceDrafts, setPriceDrafts] = useState<Record<string, string>>({});
+  const [addStockDrafts, setAddStockDrafts] = useState<Record<string, string>>({});
+  const [publishDrafts, setPublishDrafts] = useState<Record<string, boolean>>({});
   const [savingPriceId, setSavingPriceId] = useState<string | null>(null);
   const [priceMsg, setPriceMsg] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -123,7 +126,7 @@ export function OwnerDashboardPage() {
     setLoading(true);
     setError(null);
 
-    const [brRes, mRes, prodRes, bdRes] = await Promise.all([
+    const [brRes, mRes, prodRes, bdRes, stockRes] = await Promise.all([
       supabase.from("branches").select("*").eq("is_active", true).order("name"),
       supabase.rpc("get_owner_dashboard_metrics", {
         p_branch_id: branchId || null,
@@ -138,6 +141,9 @@ export function OwnerDashboardPage() {
         p_start_date: startDate || todayIso,
         p_end_date: endDate || todayIso,
       }),
+      isOwner
+        ? supabase.rpc("get_branch_stock", { p_branch_id: branchId || null })
+        : Promise.resolve({ data: [], error: null }),
     ]);
 
     if (brRes.error || mRes.error) {
@@ -164,14 +170,40 @@ export function OwnerDashboardPage() {
           ])
         )
       );
+      setPublishDrafts(
+        Object.fromEntries(pList.map((p) => [p.id, Boolean(p.show_on_website)]))
+      );
+      setAddStockDrafts({});
+    }
+    if (!stockRes.error && Array.isArray(stockRes.data)) {
+      const totals: Record<string, number> = {};
+      for (const row of stockRes.data as Array<{ product_id: string; available_stock: number }>) {
+        totals[row.product_id] = (totals[row.product_id] ?? 0) + Number(row.available_stock || 0);
+      }
+      setStockByProduct(totals);
     }
     setLoading(false);
   }, [branchId, endDate, isOwner, startDate, todayIso]);
 
   const handleSaveDashboardPrice = async (p: Product) => {
     setPriceMsg(null);
+    setError(null);
     const raw = (priceDrafts[p.id] ?? "").trim();
     const kobo = raw === "" ? null : nairaToKobo(Number(raw));
+    const addQtyRaw = (addStockDrafts[p.id] ?? "").trim();
+    const addQty = addQtyRaw === "" ? 0 : Math.round(Number(addQtyRaw));
+    const wantPublished = Boolean(publishDrafts[p.id]);
+    const targetBranch = branchId || branches[0]?.id || null;
+
+    if (wantPublished && (kobo === null || kobo <= 0)) {
+      setError(`Enter a selling price for "${p.name}" before marking it available.`);
+      return;
+    }
+    if (addQty < 0 || !Number.isFinite(addQty)) {
+      setError("Add Stock quantity must be a positive whole number.");
+      return;
+    }
+
     setSavingPriceId(p.id);
     const { error: rpcErr } = await supabase.rpc("upsert_product_catalog_v2", {
       p_product_id: p.id,
@@ -186,17 +218,41 @@ export function OwnerDashboardPage() {
       p_cost_price_kobo: null,
       p_low_stock_level: p.low_stock_level ?? 0,
       p_image_url: "",
-      p_show_on_website: Boolean(p.show_on_website && kobo !== null && kobo > 0),
-      p_details_confirmed: p.details_confirmed ?? true,
+      p_show_on_website: Boolean(wantPublished && kobo !== null && kobo > 0),
+      p_details_confirmed: true,
       p_opening_stock: 0,
       p_branch_id: null,
     });
-    setSavingPriceId(null);
     if (rpcErr) {
+      setSavingPriceId(null);
       setError(rpcErr.message);
       return;
     }
-    setPriceMsg(`Updated price for ${p.name}.`);
+
+    if (addQty > 0 && targetBranch) {
+      const { error: stErr } = await supabase.rpc("receive_stock_with_cost", {
+        p_branch_id: targetBranch,
+        p_product_id: p.id,
+        p_supplier_id: null,
+        p_quantity: addQty,
+        p_unit_cost_kobo: 0,
+        p_reference: "OWNER-QUICK-STOCK",
+        p_notes: "Stock added from Owner Dashboard",
+      });
+      if (stErr) {
+        setSavingPriceId(null);
+        setError(`Price updated, but adding stock failed: ${stErr.message}`);
+        await loadDashboard();
+        return;
+      }
+    }
+
+    setSavingPriceId(null);
+    setPriceMsg(
+      addQty > 0
+        ? `Saved ${p.name} (+${addQty} stock added).`
+        : `Saved ${p.name}.`
+    );
     await loadDashboard();
   };
 
@@ -643,10 +699,10 @@ export function OwnerDashboardPage() {
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <h2 className="text-base font-semibold text-[#181512]">
-                    Quick Price Editor (Owner Only)
+                    Quick Price, Stock &amp; Availability Editor (Owner Only)
                   </h2>
                   <p className="text-xs text-[#575049]">
-                    Update selling prices directly from the Owner Dashboard.
+                    Update selling prices, add stock quantity, and mark products available on the website.
                   </p>
                 </div>
                 {priceMsg ? (
@@ -655,42 +711,71 @@ export function OwnerDashboardPage() {
               </div>
 
               <div className="divide-y divide-[#E5DFD7]">
-                {products.map((p) => (
-                  <div
-                    key={p.id}
-                    className="flex flex-col justify-between gap-3 py-3 sm:flex-row sm:items-center"
-                  >
-                    <div>
-                      <div className="font-semibold text-[#181512]">{p.name}</div>
-                      <div className="text-xs text-[#575049]">
-                        {p.board_type}
-                        {p.variant ? ` • ${p.variant}` : ""}
-                        {p.thickness ? ` • ${p.thickness}` : ""}
-                        {p.colors && p.colors.length > 0 ? ` • Colors: ${p.colors.join(", ")}` : ""}
+                {products.map((p) => {
+                  const stockQty = stockByProduct[p.id] ?? 0;
+                  return (
+                    <div
+                      key={p.id}
+                      className="flex flex-col justify-between gap-3 py-3 lg:flex-row lg:items-center"
+                    >
+                      <div className="space-y-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="font-semibold text-[#181512]">{p.name}</span>
+                          <StatusBadge
+                            label={stockQty > 0 ? `${stockQty} in stock` : "0 — Out of stock"}
+                            tone={stockQty > 0 ? "success" : "warning"}
+                          />
+                        </div>
+                        <div className="text-xs text-[#575049]">
+                          {p.board_type}
+                          {p.variant ? ` • ${p.variant}` : ""}
+                          {p.thickness ? ` • ${p.thickness}` : ""}
+                          {p.colors && p.colors.length > 0 ? ` • Colors: ${p.colors.join(", ")}` : ""}
+                        </div>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <input
+                          type="number"
+                          min={0}
+                          placeholder="Price (₦)"
+                          value={priceDrafts[p.id] ?? ""}
+                          onChange={(e) =>
+                            setPriceDrafts((d) => ({ ...d, [p.id]: e.target.value }))
+                          }
+                          className="h-10 w-32 rounded-lg border border-[#E5DFD7] bg-white px-3 font-mono-tabular text-sm"
+                        />
+                        <input
+                          type="number"
+                          min={0}
+                          placeholder="+Add Stock"
+                          value={addStockDrafts[p.id] ?? ""}
+                          onChange={(e) =>
+                            setAddStockDrafts((d) => ({ ...d, [p.id]: e.target.value }))
+                          }
+                          className="h-10 w-28 rounded-lg border border-[#E5DFD7] bg-white px-3 font-mono-tabular text-sm"
+                        />
+                        <label className="inline-flex h-10 items-center gap-1.5 rounded-lg border border-[#E5DFD7] bg-[#FAF8F5] px-2.5 text-xs font-medium text-[#181512] cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={Boolean(publishDrafts[p.id])}
+                            onChange={(e) =>
+                              setPublishDrafts((d) => ({ ...d, [p.id]: e.target.checked }))
+                            }
+                          />
+                          Available
+                        </label>
+                        <Button
+                          size="sm"
+                          disabled={savingPriceId === p.id}
+                          onClick={() => void handleSaveDashboardPrice(p)}
+                        >
+                          <Save className="h-3.5 w-3.5" />
+                          {savingPriceId === p.id ? "Saving..." : "Save"}
+                        </Button>
                       </div>
                     </div>
-                    <div className="flex items-center gap-2">
-                      <input
-                        type="number"
-                        min={0}
-                        placeholder="Price (₦)"
-                        value={priceDrafts[p.id] ?? ""}
-                        onChange={(e) =>
-                          setPriceDrafts((d) => ({ ...d, [p.id]: e.target.value }))
-                        }
-                        className="h-10 w-36 rounded-lg border border-[#E5DFD7] bg-white px-3 font-mono-tabular text-sm"
-                      />
-                      <Button
-                        size="sm"
-                        disabled={savingPriceId === p.id}
-                        onClick={() => void handleSaveDashboardPrice(p)}
-                      >
-                        <Save className="h-3.5 w-3.5" />
-                        {savingPriceId === p.id ? "Saving..." : "Save"}
-                      </Button>
-                    </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             </Card>
           ) : null}
