@@ -323,8 +323,12 @@ export function NewSalePage() {
   const handleQuickCreateCustomer = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!staff || !branchId || !online) return;
-    if (quickName.trim().length < 2 || quickPhone.trim().length < 7) {
-      setSubmitError("Enter customer name and phone number.");
+    if (quickName.trim().length < 2) {
+      setSubmitError("Enter customer name.");
+      return;
+    }
+    if (quickPhone.trim().length > 0 && quickPhone.trim().length < 7) {
+      setSubmitError("Enter a valid phone number or leave it blank.");
       return;
     }
 
@@ -789,7 +793,8 @@ export function NewSalePage() {
               <option value="">Select customer (required on every receipt)...</option>
               {branchCustomers.map((c) => (
                 <option key={c.id} value={c.id}>
-                  {c.full_name} — {c.phone}
+                  {c.full_name}
+                  {c.phone ? ` — ${c.phone}` : ""}
                 </option>
               ))}
             </select>
@@ -806,7 +811,7 @@ export function NewSalePage() {
                   required
                 />
                 <Input
-                  placeholder="Phone (e.g. 0803...)"
+                  placeholder="Phone (optional)"
                   value={quickPhone}
                   onChange={(e) => setQuickPhone(e.target.value)}
                   required

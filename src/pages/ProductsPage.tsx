@@ -349,7 +349,7 @@ export function ProductsPage() {
             label="Board Type"
             value={boardType}
             onChange={(e) => setBoardType(e.target.value)}
-            placeholder="MDF / HDF / Plywood / Backboard"
+            placeholder="MDF / HDF / Plywood / Backcover"
             required
           />
           <Input
