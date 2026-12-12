@@ -67,8 +67,12 @@ export function CustomersPage() {
       setFormErr("Branch is required.");
       return;
     }
-    if (fullName.trim().length < 2 || phone.trim().length < 7) {
-      setFormErr("Customer name and valid phone number are required.");
+    if (fullName.trim().length < 2) {
+      setFormErr("Customer name is required.");
+      return;
+    }
+    if (phone.trim().length > 0 && phone.trim().length < 7) {
+      setFormErr("Enter a valid phone number or leave it blank.");
       return;
     }
 
@@ -128,7 +132,7 @@ export function CustomersPage() {
         </h2>
         <form onSubmit={handleCreateCustomer} className="grid gap-4 sm:grid-cols-2">
           <Input label="Customer Name" value={fullName} onChange={(e) => setFullName(e.target.value)} placeholder="e.g. Chinedu Okafor" required />
-          <Input label="Phone Number" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="0803 412 8890" required />
+          <Input label="Phone Number (optional)" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="0803 412 8890" />
           <Input label="Email (Optional)" type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="customer@example.com" />
           <Input label="Address" value={address} onChange={(e) => setAddress(e.target.value)} placeholder="Yard / workshop address" />
           {isLeadership ? (
